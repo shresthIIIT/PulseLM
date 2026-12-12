@@ -519,7 +519,7 @@ ax.set_ylabel("change of estimate (%)", fontsize=6.8); ax.legend(fontsize=5.6); 
 save(fig, "fig_queries")
 
 # Fig: two explanation examples (an HRV and a BP answer)
-fig, axs = plt.subplots(2, 2, figsize=(7.16, 2.6), gridspec_kw={"width_ratios": [2.1, 1], "hspace": 0.75, "wspace": 0.18})
+fig, axs = plt.subplots(2, 2, figsize=(3.5, 2.55), gridspec_kw={"width_ratios": [1.7, 1], "hspace": 0.9, "wspace": 0.22})
 ex_items = []
 for c, want, pmin in [("hrv_sdnn_category", "low", 0.9), ("blood_pressure_category", None, 0.4)]:
     cand = [(n, i, cc, a) for n, (i, cc, a) in enumerate(items)
@@ -538,17 +538,19 @@ for row, (n, i, c, a) in enumerate(ex_items[:2]):
     ax = axs[row, 0]
     ax.plot(t, Xte[i, 0], color="#2b5c8a", lw=0.8)
     ax.fill_between(t, Xte[i, 0].min(), Xte[i, 0].max(), where=g > np.quantile(g, 0.85), color="#d1603d", alpha=0.25, lw=0)
-    ax.set_yticks([]); ax.set_xlabel("time (s)", fontsize=6.8)
+    ax.set_yticks([]); ax.set_xlabel("time (s)", fontsize=5.8, labelpad=1); ax.tick_params(labelsize=5.5)
     pp = pa_prob[n]
-    ax.set_title(f"[{dsn[i]}] {CAT_SHORT[c]}: answer '{max(pp, key=pp.get)}' (P={max(pp.values()):.2f}); "
-                 f"ground truth '{a}'", fontsize=7, loc="left")
+    nice = lambda o: o.replace("hypertension_stage", "stage ").replace("_", " ")
+    ax.set_title(f"{CAT_SHORT[c]}: '{nice(max(pp, key=pp.get))}' (P={max(pp.values()):.2f}), truth '{nice(a)}'",
+                 fontsize=6, loc="left")
     ax = axs[row, 1]
     p = post[attr][i]
     if attr in NUM_ATTRS:
         Aa = NUM_ATTRS[attr]; _, masks, _ = compile_category(c)
         for (o, mk), col in zip(masks.items(), ["#d1603d", "#3d8b5d", "#e1a03c"]):
             ax.bar(Aa.centers[mk], p[mk], width=np.diff(Aa.edges)[mk], color=col, label=o, lw=0)
-        ax.set_xscale("log"); ax.set_xlabel(f"{attr.upper()} (ms)", fontsize=6.8); ax.legend(fontsize=5.5)
+        ax.set_xscale("log"); ax.set_xlabel(f"{attr.upper()} (ms)", fontsize=5.8, labelpad=1)
+        ax.legend(fontsize=4.8, handlelength=0.8, borderpad=0.1, labelspacing=0.2); ax.tick_params(labelsize=5.5)
     else:
         st2 = bp_stage_masks(); reg = np.zeros(BP.n)
         for k_, nm in enumerate(["normal", "elevated", "hypertension_stage1", "hypertension_stage2", "hypertensive_crisis"]):
@@ -559,8 +561,9 @@ for row, (n, i, c, a) in enumerate(ex_items[:2]):
         pb = p.reshape(BP.a.n, BP.b.n)
         ax.contour(BP.a.centers, BP.b.centers, pb.T, levels=np.quantile(pb[pb > 0], [0.8, 0.95, 0.99]),
                    colors=["#2b5c8a"], linewidths=0.7)
-        ax.set_xlim(70, 200); ax.set_ylim(30, 125); ax.set_xlabel("SBP (mmHg)", fontsize=6.8); ax.set_ylabel("DBP", fontsize=6.8)
-    ax.set_title("attribute posterior", fontsize=7)
+        ax.set_xlim(70, 200); ax.set_ylim(30, 125); ax.set_xlabel("SBP (mmHg)", fontsize=5.8, labelpad=1)
+        ax.set_ylabel("DBP", fontsize=5.8, labelpad=1); ax.tick_params(labelsize=5.5)
+    ax.set_title("posterior", fontsize=6)
 save(fig, "fig_explain")
 
 R["examples"] = [{"item": int(n), "window": int(i), "source": str(dsn[i]), "category": c, "truth": a,

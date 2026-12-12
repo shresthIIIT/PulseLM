@@ -39,7 +39,7 @@ lines += [r"\midrule"] + [row(SHORT[c], c) for c in NAMED if c in M["PropAlign (
 lines += [r"\midrule", row("Mean, defined", "mean_defined", False), row("Mean, named", "mean_named", False),
           row("Mean, all 12", "mean", False)]
 ci = R["main_ci"]
-lines += ["\\quad 95\\% CI & & & " + " & ".join(f"{f3(ci[k][0])}--{f3(ci[k][1])}" for k, _ in METHODS) + r"\\",
+lines += ["\\quad 95\\% CI ($\\pm$) & & & " + " & ".join(f"{f3((ci[k][1] - ci[k][0]) / 2)}" for k, _ in METHODS) + r"\\",
           r"\bottomrule", r"\end{tabular}"]
 TAB_MAIN = "\n".join(lines)
 
