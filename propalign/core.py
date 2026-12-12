@@ -175,3 +175,97 @@ def dataset_balanced_weights(ds_names: np.ndarray, extra: Optional[np.ndarray] =
     u, inv, cnt = np.unique(ds_names, return_inverse=True, return_counts=True)
     w = 1.0 / np.sqrt(cnt[inv])            # sqrt-balanced across source datasets
     return w / w.mean()
+
+
+# ---------------------------------------------------------------- ablation helpers
+import re as _re
+
+
+def _bp_stage(s, d):
+    if s > 180 or d > 120:
+        return "hypertensive crisis"
+    if s >= 140 or d >= 90:
+        return "hypertension stage 2"
+    if s >= 130 or d >= 80:
+        return "hypertension stage 1"
+    if s >= 120:
+        return "elevated"
+    return "normal"
+
+
+def _hr_phrase(h):
+    return "is bradycardic" if h < 60 else "is tachycardic" if h > 100 else "is within the normal range"
+
+
+def coarsen_text(t: str) -> str:
+    """Replace stated HR / BP numbers by category words only (vague language),
+    e.g. 'BP 148/92 mmHg' -> 'blood pressure in the hypertension stage 2 range'."""
+    bp = lambda m: f"blood pressure in the {_bp_stage(float(m.group(1)), float(m.group(2)))} range"
+    t = _re.sub(r"Blood pressure: (\d+)/(\d+) mmHg(?: \([^)]*\))?", bp, t)
+    t = _re.sub(r"BP (\d+)/(\d+) mmHg", bp, t)
+    t = _re.sub(r"Systolic blood pressure is (\d+) mmHg and diastolic blood pressure is (\d+) mmHg", bp, t)
+    hr = lambda m: f"heart rate {_hr_phrase(float(m.group(1)))}"
+    t = _re.sub(r"heart rate: (\d+) bpm(?: \([^)]*\))?", hr, t)
+    t = _re.sub(r"HR (\d+) bpm", hr, t)
+    t = _re.sub(r"heart rate is (\d+) bpm(?:, i\.e\. \w+)?", hr, t)
+    t = _re.sub(r"MeanNN=[\d.]+ms, ", "", t)
+    return t
+
+
+REG_KEYS = ["hr", "sdnn", "rmssd", "pnn50", "resp", "spo2", "age", "bmi", "sbp", "dbp"]
+_LOG_KEYS = {"sdnn", "rmssd"}
+
+
+def regression_targets(masks, present):
+    """Point targets from *exact* numeric propositions only (vague ones are unusable)."""
+    t, ok = {}, {}
+    for k in REG_KEYS:
+        if k in ("sbp", "dbp"):
+            mm = masks["bp"].reshape(len(masks["bp"]), BP.a.n, BP.b.n)
+            marg = mm.any(2) if k == "sbp" else mm.any(1)
+            A = BP.a if k == "sbp" else BP.b
+            okk = present["bp"] & (marg.sum(1) <= 2)
+        else:
+            marg, A = masks[k], NUM_ATTRS[k]
+            okk = present[k] & (marg.sum(1) <= 2)
+        v = (marg * A.centers).sum(1) / np.maximum(marg.sum(1), 1)
+        if k in _LOG_KEYS:
+            v = np.log(np.maximum(v, 1.0))
+        t[k], ok[k] = v.astype(np.float32), okk
+    return t, ok
+
+
+class RegressModel(nn.Module):
+    """Ablation: same encoder, but point (Huber) regression of each concept."""
+
+    def __init__(self, dim=256):
+        super().__init__()
+        self.enc = PPGEncoder(dim)
+        self.reg = nn.Linear(dim, len(REG_KEYS))
+        self.cat = nn.ModuleDict({a: nn.Linear(dim, c.n) for a, c in CAT_ATTRS.items()})
+        self.register_buffer("mu", torch.zeros(len(REG_KEYS)))
+        self.register_buffer("sd", torch.ones(len(REG_KEYS)))
+
+    def forward(self, x):
+        z = self.enc(x)
+        r = self.reg(z)
+        out = {k: r[:, i] * self.sd[i] + self.mu[i] for i, k in enumerate(REG_KEYS)}
+        out["_z"], out["_mu"], out["_sd"] = r, self.mu, self.sd
+        out.update({a: h(z) for a, h in self.cat.items()})
+        return out
+
+
+def regression_loss(out, t, ok, cmask, cpres):
+    loss = 0.0
+    for i, k in enumerate(REG_KEYS):
+        if ok[k].sum() == 0:
+            continue
+        tz = (t[k][ok[k]] - out["_mu"][i]) / out["_sd"][i]          # standardised units
+        loss = loss + F.huber_loss(out["_z"][ok[k], i], tz, delta=1.0)
+    for a in cmask:
+        pr = cpres[a]
+        if pr.sum() == 0:
+            continue
+        lg, m = out[a][pr], cmask[a][pr]
+        loss = loss + (torch.logsumexp(lg, -1) - torch.logsumexp(lg.masked_fill(~m, -1e4), -1)).mean()
+    return loss

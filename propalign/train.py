@@ -17,9 +17,10 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from core import (QA_CATS, SCHEMA, PPGEncoder, PropAlignModel, build_targets, dataset_balanced_weights,
-                  load_split, parse_qa, preprocess, propalign_loss)
-from proplang import ATTR_NAMES
+from core import (QA_CATS, SCHEMA, PPGEncoder, PropAlignModel, RegressModel, build_targets, coarsen_text,
+                  dataset_balanced_weights, load_split, parse_qa, preprocess, propalign_loss, regression_loss,
+                  regression_targets)
+from proplang import ATTR_NAMES, CAT_ATTRS
 
 
 def augment(x: torch.Tensor) -> torch.Tensor:
@@ -75,7 +76,12 @@ def text_embeddings(texts, cache):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default="/home/user/data/pulselm_subset")
-    ap.add_argument("--mode", choices=["propalign", "clip", "supervised"], required=True)
+    ap.add_argument("--mode", choices=["propalign", "clip", "supervised", "regress"], required=True)
+    ap.add_argument("--crps_w", type=float, default=5.0, help="weight of the censored-CRPS term (0 = ablation)")
+    ap.add_argument("--n_train", type=int, default=0, help="use a random subset of this many training windows")
+    ap.add_argument("--coarsen", type=float, default=0.0,
+                    help="fraction of training texts whose HR/BP numbers are replaced by category words only")
+    ap.add_argument("--tag", default="", help="suffix for the checkpoint / log names")
     ap.add_argument("--out", default="/home/user/PulseLM/propalign/runs")
     ap.add_argument("--epochs", type=int, default=8)
     ap.add_argument("--bs", type=int, default=256)
@@ -89,15 +95,30 @@ def main():
     os.makedirs(args.out, exist_ok=True)
 
     tr = load_split(args.data, "train")
+    if args.n_train and args.n_train < len(tr["signal"]):
+        keep = np.sort(np.random.default_rng(args.seed).permutation(len(tr["signal"]))[:args.n_train])
+        tr = {k: v[keep] for k, v in tr.items()}
+    if args.coarsen > 0:
+        rng_c = np.random.default_rng(args.seed + 1)
+        tr["text"] = np.array([coarsen_text(t) if rng_c.random() < args.coarsen else t for t in tr["text"]],
+                              dtype=object)
     X = preprocess(tr["signal"])
     N = len(X)
     w = dataset_balanced_weights(tr["dataset"])
 
-    if args.mode == "propalign":
+    if args.mode in ("propalign", "regress"):
         masks, present = build_targets(tr["text"])
         cov = {a: int(present[a].sum()) for a in ATTR_NAMES}
         print("proposition coverage (train):", cov, flush=True)
-        model = PropAlignModel()
+        model = PropAlignModel() if args.mode == "propalign" else RegressModel()
+        if args.mode == "regress":
+            reg_t, reg_ok = regression_targets(masks, present)
+            from core import REG_KEYS
+            with torch.no_grad():
+                for i, k in enumerate(REG_KEYS):
+                    v = reg_t[k][reg_ok[k]]
+                    if len(v):
+                        model.mu[i], model.sd[i] = float(v.mean()), float(v.std() + 1e-3)
         has_any = np.stack([present[a] for a in ATTR_NAMES], 1).any(1)
         w = w * has_any
     elif args.mode == "clip":
@@ -129,7 +150,14 @@ def main():
             if args.mode == "propalign":
                 out = model(x)
                 loss, _ = propalign_loss(out, {a: torch.from_numpy(masks[a][idx]) for a in ATTR_NAMES},
-                                         {a: torch.from_numpy(present[a][idx]) for a in ATTR_NAMES})
+                                         {a: torch.from_numpy(present[a][idx]) for a in ATTR_NAMES},
+                                         crps_w=args.crps_w)
+            elif args.mode == "regress":
+                out = model(x)
+                loss = regression_loss(out, {k: torch.from_numpy(v[idx]) for k, v in reg_t.items()},
+                                       {k: torch.from_numpy(v[idx]) for k, v in reg_ok.items()},
+                                       {a: torch.from_numpy(masks[a][idx]) for a in CAT_ATTRS},
+                                       {a: torch.from_numpy(present[a][idx]) for a in CAT_ATTRS})
             elif args.mode == "clip":
                 zp = model.embed_ppg(x)
                 zt = model.embed_text(torch.from_numpy(T[idx]))
@@ -155,8 +183,8 @@ def main():
                 print(f"  ep{ep} step{s}/{steps} loss={np.mean(run[-100:]):.4f}", flush=True)
         log.append({"epoch": ep, "loss": float(np.mean(run)), "sec": time.time() - t0})
         print(f"epoch {ep}: loss={log[-1]['loss']:.4f} ({log[-1]['sec']:.0f}s)", flush=True)
-        torch.save(model.state_dict(), os.path.join(args.out, f"{args.mode}.pt"))
-    json.dump(log, open(os.path.join(args.out, f"{args.mode}_trainlog.json"), "w"), indent=1)
+        torch.save(model.state_dict(), os.path.join(args.out, f"{args.mode}{args.tag}.pt"))
+    json.dump(log, open(os.path.join(args.out, f"{args.mode}{args.tag}_trainlog.json"), "w"), indent=1)
 
 
 if __name__ == "__main__":

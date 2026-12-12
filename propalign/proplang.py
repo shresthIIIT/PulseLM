@@ -246,6 +246,18 @@ def parse_text(text: str) -> List[Proposition]:
             add("hr", H.interval_mask(100, np.inf), m.group(0))
         elif m := re.search(r"bradycardi\w*", t):
             add("hr", H.interval_mask(-np.inf, 60), m.group(0))
+        elif m := re.search(r"heart rate (?:is )?within (?:the )?normal range", t):
+            add("hr", H.interval_mask(60, 100, True, True), m.group(0))
+    if "bp" not in seen:   # blood-pressure stage words -> joint SBP x DBP region
+        stage_pats = [(r"hypertensive crisis", "hypertensive_crisis"),
+                      (r"hypertension stage ?2", "hypertension_stage2"),
+                      (r"hypertension stage ?1", "hypertension_stage1"),
+                      (r"elevated blood pressure|blood pressure (?:is )?(?:in the )?elevated", "elevated"),
+                      (r"normal blood pressure|blood pressure (?:is )?(?:in the )?normal", "normal")]
+        for pat, stage in stage_pats:
+            if m := re.search(pat, t):
+                add("bp", bp_stage_masks()[stage], m.group(0))
+                break
     S = NUM_ATTRS["spo2"]
     if "spo2" not in seen:
         if m := re.search(r"(severe|moderate|mild) hypoxemia", t):

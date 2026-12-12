@@ -1,0 +1,7 @@
+*.aux
+*.log
+*.out
+*.blg
+*.bbl
+*.synctex.gz
+_docx_tmp.tex
