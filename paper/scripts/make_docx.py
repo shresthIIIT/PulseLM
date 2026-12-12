@@ -29,7 +29,9 @@ doc = (r"\documentclass{article}\usepackage{amsmath,amssymb,graphicx,booktabs}" 
        rf"\title{{{title}}}\author{{First A. Author, Second B. Author, and Third C. Author}}" "\n"
        r"\begin{document}\maketitle" "\n"
        rf"\begin{{abstract}}{abstract}\end{{abstract}}" "\n"
-       rf"\noindent\textbf{{Index Terms}}---{keywords}" "\n" + body +
+       rf"\noindent\textbf{{Index Terms}}---{keywords}" "\n"
+       r"\begin{figure}\centering\includegraphics[width=4in]{figures/fig_graphical_abstract.png}"
+       r"\caption{Graphical abstract.}\end{figure}" "\n" + body +
        "\n\\section*{References}\n\\end{document}\n")
 doc = doc.replace("PropAlign{}", "PropAlign")
 tmp = os.path.join(D, "_docx_tmp.tex")
