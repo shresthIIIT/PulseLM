@@ -81,6 +81,7 @@ def main():
     ap.add_argument("--n_train", type=int, default=0, help="use a random subset of this many training windows")
     ap.add_argument("--coarsen", type=float, default=0.0,
                     help="fraction of training texts whose HR/BP numbers are replaced by category words only")
+    ap.add_argument("--exclude_ds", default="", help="comma-separated sources to hold out of training")
     ap.add_argument("--tag", default="", help="suffix for the checkpoint / log names")
     ap.add_argument("--out", default="/home/user/PulseLM/propalign/runs")
     ap.add_argument("--epochs", type=int, default=8)
@@ -95,6 +96,10 @@ def main():
     os.makedirs(args.out, exist_ok=True)
 
     tr = load_split(args.data, "train")
+    if args.exclude_ds:
+        keep = ~np.isin(tr["dataset"], args.exclude_ds.split(","))
+        tr = {k: v[keep] for k, v in tr.items()}
+        print(f"held out {args.exclude_ds}: {int((~keep).sum())} windows removed", flush=True)
     if args.n_train and args.n_train < len(tr["signal"]):
         keep = np.sort(np.random.default_rng(args.seed).permutation(len(tr["signal"]))[:args.n_train])
         tr = {k: v[keep] for k, v in tr.items()}

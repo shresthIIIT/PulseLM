@@ -194,20 +194,16 @@ def _bp_stage(s, d):
 
 
 def _hr_phrase(h):
-    return "is bradycardic" if h < 60 else "is tachycardic" if h > 100 else "is within the normal range"
+    return "in the bradycardia range" if h < 60 else "in the tachycardia range" if h > 100 else "within the normal range"
 
 
 def coarsen_text(t: str) -> str:
     """Replace stated HR / BP numbers by category words only (vague language),
-    e.g. 'BP 148/92 mmHg' -> 'blood pressure in the hypertension stage 2 range'."""
-    bp = lambda m: f"blood pressure in the {_bp_stage(float(m.group(1)), float(m.group(2)))} range"
-    t = _re.sub(r"Blood pressure: (\d+)/(\d+) mmHg(?: \([^)]*\))?", bp, t)
-    t = _re.sub(r"BP (\d+)/(\d+) mmHg", bp, t)
-    t = _re.sub(r"Systolic blood pressure is (\d+) mmHg and diastolic blood pressure is (\d+) mmHg", bp, t)
-    hr = lambda m: f"heart rate {_hr_phrase(float(m.group(1)))}"
-    t = _re.sub(r"heart rate: (\d+) bpm(?: \([^)]*\))?", hr, t)
-    t = _re.sub(r"HR (\d+) bpm", hr, t)
-    t = _re.sub(r"heart rate is (\d+) bpm(?:, i\.e\. \w+)?", hr, t)
+    e.g. 'Blood pressure: 148/92 mmHg (...)' -> 'Blood pressure: in the hypertension stage 2 range'."""
+    bp = lambda m: f"in the {_bp_stage(float(m.group(1)), float(m.group(2)))} range"
+    t = _re.sub(r"(?:at |of |is |as )?(\d+)/(\d+) ?mmHg(?: \([^)]*\))?", bp, t, flags=_re.I)
+    hr = lambda m: f"{_hr_phrase(float(m.group(1)))}"
+    t = _re.sub(r"(?:at |of |is |as )?(\d+(?:\.\d+)?) ?(?:bpm|beats per minute)(?: \([^)]*\))?", hr, t, flags=_re.I)
     t = _re.sub(r"MeanNN=[\d.]+ms, ", "", t)
     return t
 

@@ -1,0 +1,126 @@
+{
+ "new": {
+  "af_label": {
+   "n": 2717,
+   "coverage": 1.0,
+   "agreement": 0.9988958410011042
+  },
+  "arrhythmia_category": {
+   "n": 2000,
+   "coverage": 1.0,
+   "agreement": 1.0
+  },
+  "blood_pressure_category": {
+   "n": 5812,
+   "coverage": 0.9936338609772883,
+   "agreement": 0.9331601731601732
+  },
+  "heart_rate_category": {
+   "n": 12717,
+   "coverage": 0.9966973342769521,
+   "agreement": 0.989585798816568
+  },
+  "hrv_pnn50_category": {
+   "n": 5055,
+   "coverage": 1.0,
+   "agreement": 0.8700296735905044
+  },
+  "hrv_rmssd_category": {
+   "n": 5055,
+   "coverage": 0.9934718100890207,
+   "agreement": 0.9249303066507367
+  },
+  "hrv_sdnn_category": {
+   "n": 5055,
+   "coverage": 0.998813056379822,
+   "agreement": 0.7007328183798772
+  },
+  "rr_category": {
+   "n": 3195,
+   "coverage": 0.9981220657276996,
+   "agreement": 0.9880840388836626
+  },
+  "sdb_label": {
+   "n": 2000,
+   "coverage": 1.0,
+   "agreement": 1.0
+  },
+  "spo2_category": {
+   "n": 2082,
+   "coverage": 1.0,
+   "agreement": 1.0
+  },
+  "sqi_category": {
+   "n": 4314,
+   "coverage": 0.4807603152526657,
+   "agreement": 0.5670202507232401
+  },
+  "stress_label": {
+   "n": 597,
+   "coverage": 0.981574539363484,
+   "agreement": 0.9931740614334471
+  }
+ },
+ "old": {
+  "af_label": {
+   "n": 2717,
+   "coverage": 1.0,
+   "agreement": 0.9988958410011042
+  },
+  "arrhythmia_category": {
+   "n": 2000,
+   "coverage": 0.776,
+   "agreement": 0.8936855670103093
+  },
+  "blood_pressure_category": {
+   "n": 5812,
+   "coverage": 0.95474879559532,
+   "agreement": 0.910794737790593
+  },
+  "heart_rate_category": {
+   "n": 12717,
+   "coverage": 0.8307776991428796,
+   "agreement": 0.9795551348793186
+  },
+  "hrv_pnn50_category": {
+   "n": 5055,
+   "coverage": 1.0,
+   "agreement": 0.8700296735905044
+  },
+  "hrv_rmssd_category": {
+   "n": 5055,
+   "coverage": 0.9934718100890207,
+   "agreement": 0.9249303066507367
+  },
+  "hrv_sdnn_category": {
+   "n": 5055,
+   "coverage": 0.998813056379822,
+   "agreement": 0.7007328183798772
+  },
+  "rr_category": {
+   "n": 3195,
+   "coverage": 0.9981220657276996,
+   "agreement": 0.9147068046409533
+  },
+  "sdb_label": {
+   "n": 2000,
+   "coverage": 1.0,
+   "agreement": 1.0
+  },
+  "spo2_category": {
+   "n": 2082,
+   "coverage": 1.0,
+   "agreement": 0.9971181556195965
+  },
+  "sqi_category": {
+   "n": 4314,
+   "coverage": 0.4807603152526657,
+   "agreement": 0.5670202507232401
+  },
+  "stress_label": {
+   "n": 597,
+   "coverage": 0.981574539363484,
+   "agreement": 0.3856655290102389
+  }
+ }
+}

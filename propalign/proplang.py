@@ -60,7 +60,11 @@ class NumAttr:
         return m
 
     def value_mask(self, v: float) -> np.ndarray:
-        return self.interval_mask(v - self.precision, v + self.precision, True, True)
+        """Bin that contains v (half-open bins, so guideline boundaries such as SBP 120 fall on the
+        correct side), plus any finer bins lying entirely within the reporting precision."""
+        m = (self.edges[:-1] >= v - self.precision) & (self.edges[1:] <= v + self.precision)
+        m[int(np.clip(np.searchsorted(self.edges, v, side="right") - 1, 0, self.n - 1))] = True
+        return m
 
 
 @dataclass
@@ -113,7 +117,7 @@ NUM_ATTRS: Dict[str, NumAttr] = {
     "sdnn":  NumAttr("sdnn", np.concatenate([[0.0], _log(2, 400, 47)]), "ms", 0.5),
     "rmssd": NumAttr("rmssd", np.concatenate([[0.0], _log(2, 400, 47)]), "ms", 0.5),
     "pnn50": NumAttr("pnn50", _lin(0, 100, 2.5), "%", 0.5),
-    "resp":  NumAttr("resp", _lin(2, 62, 1.5), "br/min", 0.75),
+    "resp":  NumAttr("resp", _lin(2, 62, 1.0), "br/min", 0.5),
     "spo2":  NumAttr("spo2", _lin(70, 101, 1), "%", 0.5),
     "age":   NumAttr("age", _lin(0, 100, 5), "y", 2.5),
     "bmi":   NumAttr("bmi", _lin(12, 52, 2), "kg/m2", 1.0),
@@ -149,7 +153,8 @@ class Proposition:
 def _num_rules():
     """(regex, attribute, converter). First capture group is the value."""
     return [
-        (rf"(?:heart rate|\bhr\b)\s*(?:is|:|=|of)?\s*{NUM}\s*bpm", "hr", float),
+        (rf"(?:heart rate|\bhr\b)\s*(?:is|:|=|of)?\s*{NUM}\s*(?:bpm|beats per minute)", "hr", float),
+        (rf"(?:heart rate|pulse)[^.\d]{{0,60}}?{NUM}\s*(?:bpm|beats per minute|beats/min)", "hr", float),
         (rf"\bpulse rate\s*(?:is|:|=)?\s*{NUM}", "hr", float),
         (rf"(?:sdnn)\s*(?:is|:|=)?\s*{NUM}\s*ms", "sdnn", float),
         (rf"(?:rmssd)\s*(?:is|:|=)?\s*{NUM}\s*ms", "rmssd", float),
@@ -164,8 +169,27 @@ def _num_rules():
 
 _NUM_RULES = [(re.compile(p, re.I), a, f) for p, a, f in _num_rules()]
 _BP_RULE = re.compile(rf"(?:blood pressure|\bbp\b|abp)[^0-9]{{0,20}}{NUM}\s*/\s*{NUM}", re.I)
-_SBP_RULE = re.compile(rf"systolic(?: blood pressure| bp)?\s*(?:is|:|=|of)?\s*{NUM}\s*mmhg", re.I)
-_DBP_RULE = re.compile(rf"diastolic(?: blood pressure| bp)?\s*(?:is|:|=|of)?\s*{NUM}\s*mmhg", re.I)
+_CMP = (r"(greater than or equal to|equal to or (?:greater than|exceeding|above)|at least|greater than|exceeding|above|over|"
+        r"less than or equal to|equal to or (?:less than|below)|at most|less than|below|under)?\s*")
+_SBP_RULE = re.compile(rf"systolic(?: blood pressure| bp)?[^.\d]{{0,40}}?{_CMP}{NUM}\s*mmhg", re.I)
+_DBP_RULE = re.compile(rf"diastolic(?: blood pressure| bp)?[^.\d]{{0,40}}?{_CMP}{NUM}\s*mmhg", re.I)
+
+
+def _cmp_mask(A, op, v):
+    """Interval mask for an optional comparative ('greater than or equal to 140')."""
+    op = (op or "").lower()
+    if op.startswith(("greater than or equal", "at least", "equal to or greater", "equal to or exceeding",
+                      "equal to or above")):
+        return A.interval_mask(v, np.inf, True)
+    if op.startswith(("less than or equal", "equal to or less", "equal to or below")):
+        return A.interval_mask(-np.inf, v, True, True)
+    if op.startswith(("greater", "above", "over", "exceeding")):
+        return A.interval_mask(v, np.inf, False)
+    if op.startswith(("less than or equal", "at most")):
+        return A.interval_mask(-np.inf, v, True, True)
+    if op.startswith(("less", "below", "under")):
+        return A.interval_mask(-np.inf, v)
+    return A.value_mask(v)
 _MEAN_RR = re.compile(rf"(?:mean rr interval|meannn|mean nn|mean rr)\s*(?:is|:|=)?\s*{NUM}\s*ms", re.I)
 _AHI_NUM = re.compile(rf"\bahi\s*(?:is|:|=|of)?\s*{NUM}", re.I)
 
@@ -181,10 +205,10 @@ def _rhythm_props(t: str) -> List[Tuple[List[str], str]]:
         out.append((["af"], m.group(0)))
     for pat, cls in [(r"premature ventricular|\bpvcs?\b", "pvc"),
                      (r"premature atrial|\bpacs?\b", "pac"),
-                     (r"ventricular tachycardia|\bvt\b", "vt"),
-                     (r"supraventricular tachycardia|\bsvt\b", "svt")]:
+                     (r"supraventricular tachycardia|\bsvt\b", "svt"),
+                     (r"(?<!supra)ventricular tachycardia|\bvt\b", "vt")]:
         m = re.search(pat, t)
-        if m and not re.search(r"(?:no|without|non)[- ]" + pat, t):
+        if m and not re.search(r"(?:\bno|without|\bnon)[- ](?:" + pat + ")", t):
             out.append(([cls], m.group(0)))
     if (m := re.search(r"(?:normal )?sinus rhythm", t)) and not any(len(a) == 1 for a, _ in out):
         out.append((["sinus_rhythm"], m.group(0)))
@@ -207,19 +231,20 @@ def parse_text(text: str) -> List[Proposition]:
 
     # --- blood pressure (joint) -------------------------------------------
     sbp = dbp = None
+    ma = mb = None
     if m := _BP_RULE.search(t):
         sbp, dbp = float(m.group(1)), float(m.group(2))
         src = m.group(0)
+        if SBP.edges[0] <= sbp <= SBP.edges[-1] and DBP.edges[0] <= dbp <= DBP.edges[-1]:
+            ma, mb = SBP.value_mask(sbp), DBP.value_mask(dbp)
     else:
         ms, md = _SBP_RULE.search(t), _DBP_RULE.search(t)
         src = ""
-        if ms:
-            sbp, src = float(ms.group(1)), ms.group(0)
-        if md:
-            dbp, src = float(md.group(1)), src + " " + md.group(0)
-    if sbp is not None or dbp is not None:
-        ma = SBP.value_mask(sbp) if sbp is not None else None
-        mb = DBP.value_mask(dbp) if dbp is not None else None
+        if ms and SBP.edges[0] <= float(ms.group(2)) <= SBP.edges[-1]:
+            ma, src = _cmp_mask(SBP, ms.group(1), float(ms.group(2))), ms.group(0)
+        if md and DBP.edges[0] <= float(md.group(2)) <= DBP.edges[-1]:
+            mb, src = _cmp_mask(DBP, md.group(1), float(md.group(2))), src + " " + md.group(0)
+    if ma is not None or mb is not None:
         add("bp", BP.mask(ma, mb), src)
 
     # --- numeric attributes -----------------------------------------------
@@ -246,21 +271,21 @@ def parse_text(text: str) -> List[Proposition]:
             add("hr", H.interval_mask(100, np.inf), m.group(0))
         elif m := re.search(r"bradycardi\w*", t):
             add("hr", H.interval_mask(-np.inf, 60), m.group(0))
-        elif m := re.search(r"heart rate (?:is )?within (?:the )?normal range", t):
+        elif m := re.search(r"heart rate[^.]{0,40}?\b(?:normal|within (?:the )?normal range)\b|normal heart rate", t):
             add("hr", H.interval_mask(60, 100, True, True), m.group(0))
     if "bp" not in seen:   # blood-pressure stage words -> joint SBP x DBP region
         stage_pats = [(r"hypertensive crisis", "hypertensive_crisis"),
-                      (r"hypertension stage ?2", "hypertension_stage2"),
-                      (r"hypertension stage ?1", "hypertension_stage1"),
-                      (r"elevated blood pressure|blood pressure (?:is )?(?:in the )?elevated", "elevated"),
-                      (r"normal blood pressure|blood pressure (?:is )?(?:in the )?normal", "normal")]
+                      (r"hypertension,? stage ?2|stage ?2 hypertension", "hypertension_stage2"),
+                      (r"hypertension,? stage ?1|stage ?1 hypertension", "hypertension_stage1"),
+                      (r"elevated blood pressure|blood pressure[^.]{0,30}?\belevated\b", "elevated"),
+                      (r"normal blood pressure|blood pressure[^.]{0,30}?\bnormal\b", "normal")]
         for pat, stage in stage_pats:
             if m := re.search(pat, t):
                 add("bp", bp_stage_masks()[stage], m.group(0))
                 break
     S = NUM_ATTRS["spo2"]
     if "spo2" not in seen:
-        if m := re.search(r"(severe|moderate|mild) hypoxemia", t):
+        if m := re.search(r"(severe|moderate|mild)[ _]hypoxemia", t):
             lo, hi = {"mild": (90, 95), "moderate": (85, 90), "severe": (0, 85)}[m.group(1)]
             add("spo2", S.interval_mask(lo, hi), m.group(0))
         elif m := re.search(r"normal (?:spo2|oxygen saturation)", t):
@@ -274,7 +299,7 @@ def parse_text(text: str) -> List[Proposition]:
     Q = CAT_ATTRS["quality"]
     if m := re.search(r"(excellent|good|acceptable|high)\s+(?:signal )?quality", t):
         add("quality", Q.mask(["good"]), m.group(0))
-    elif m := re.search(r"(noisy|distorted|poor|unacceptable|low|unfit)\s*(?:signal )?(?:quality)?|motion artifact|symmetric[_ ]unusual", t):
+    elif m := re.search(r"(noisy|distorted|poor|unacceptable|low|unfit)\s*(?:signal )?(?:quality)?|motion artifact|symmetric[_ ]unusual|unusual pattern", t):
         if "quality" in t or "noisy" in t or "distorted" in t or "artifact" in t:
             add("quality", Q.mask(["noisy"]), m.group(0))
 
@@ -287,6 +312,8 @@ def parse_text(text: str) -> List[Proposition]:
         add("sdb", D.mask([m.group(1)]), m.group(0))
 
     St = CAT_ATTRS["stress"]
+    if m := re.search(r"(?:emotional|affective|psychological) state[^.]{0,40}?\b(baseline|stress|amusement|meditation)", t):
+        add("stress", St.mask([m.group(1)]), m.group(0))
     for pat, cls in [(r"\bstress(?:ed|ful)?\b(?! label)", "stress"), (r"amusement|amused", "amusement"),
                      (r"meditat\w+", "meditation"), (r"baseline|neutral", "baseline")]:
         if (m := re.search(pat, t)) and ("emotional" in t or "affect" in t or "state" in t or "condition" in t):
