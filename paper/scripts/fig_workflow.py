@@ -46,7 +46,7 @@ label(0.688, 0.965, "③ Zero-shot, explained answers", C_INF, 7.8, ha="left")
 
 # ---------------- (1) text card ------------------------------------------------------
 box(0.02, 0.585, 0.17, 0.33, C_TXT, alpha=0.10)
-lines = [("BP 107/39 mmHg", "#f6c9b8"), ("HR 97 bpm", "#f6c9b8"), ("SDNN 3.2 ms", "#f6c9b8"),
+lines = [("BP 150/70 mmHg", "#f6c9b8"), ("HR 96 bpm", "#f6c9b8"), ("SDNN=5.6ms", "#f6c9b8"),
          ("“no AF”", "#f3dfa2")]
 for k, (s, hl) in enumerate(lines):
     y = 0.865 - k * 0.07
@@ -76,7 +76,8 @@ ax.imshow(mb.T, origin="lower", aspect="auto", cmap=matplotlib.colors.ListedColo
           extent=[BP.a.edges[0], BP.a.edges[-1], BP.b.edges[0], BP.b.edges[-1]])
 ax.set_xlim(60, 200); ax.set_ylim(20, 130)
 ax.set_xticks([100, 160]); ax.set_yticks([40, 80, 120]); ax.tick_params(labelsize=5.5, length=2)
-ax.plot([107], [39], "o", ms=7, mfc="none", mec=C_TXT, mew=1.2)
+_ia, _ib = np.nonzero(mb)
+ax.plot([BP.a.centers[_ia].mean()], [BP.b.centers[_ib].mean()], "o", ms=7, mfc="none", mec=C_TXT, mew=1.2)
 ax.set_title("(SBP,DBP) ∈ S", fontsize=6.5, pad=1.5)
 
 ax = fig.add_axes([0.345, 0.635, 0.13, 0.11])

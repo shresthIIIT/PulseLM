@@ -34,7 +34,8 @@
 \includegraphics[width=3in]{figures/fig_graphical_abstract.png}%
 \end{wrapfigure}%
 \begin{abstract}
-Wearable photoplethysmography (PPG) is now routinely paired with free-text clinical descriptions, and contrastive PPG--language models promise zero-shot interpretation of the pulse waveform. Contrastive alignment, however, collapses numbers such as ``SDNN 18~ms'' into token similarity, cannot use clinical definitions, and offers neither calibrated uncertainty nor faithful explanations. We propose PropAlign, which treats every description as a set of measurable propositions over physiological attributes. A deterministic compiler maps phrases (``heart rate is 97 bpm'', ``stage-1 hypertension'', ``no atrial fibrillation'') onto subsets of discretized attribute spaces, including a joint systolic--diastolic grid. A PPG encoder outputs one posterior per attribute and is trained with a set-censored likelihood plus an interval-censored ranked probability term, so exact numbers, ranges, and vague category words all supervise the same distribution. Zero-shot questions are answered by integrating the posterior over the compiled clinical definition, open conjunctive queries follow from the same posteriors, conformal intervals provide coverage guarantees, and every answer is explained through the attribute it depends on. On 15\,k test windows from 597 unseen VitalDB patients, PropAlign reaches 0.530 mean balanced accuracy zero-shot, outperforming a contrastive baseline (0.456) and matching a fully supervised classifier (0.543). It also achieves a heart-rate error of 1.4~bpm, answer calibration error of 0.005, and compositional-query AUROC up to 0.995. Ten labelled examples per class raise accuracy to 0.637.
+Wearable photoplethysmography (PPG) is now routinely paired with free-text clinical descriptions, and contrastive PPG--language models promise zero-shot interpretation of the pulse waveform. Contrastive alignment, however, collapses numbers such as ``SDNN 18~ms'' into token similarity, cannot use clinical definitions, and offers neither calibrated uncertainty nor faithful explanations. We propose PropAlign, which treats every description as a set of measurable propositions over physiological attributes. A deterministic compiler maps phrases (``heart rate is 97 bpm'', ``stage-1 hypertension'', ``no atrial fibrillation'') onto subsets of discretized attribute spaces, including a joint systolic--diastolic grid. A PPG encoder outputs one posterior per attribute and is trained with a set-censored likelihood plus an interval-censored ranked probability term, so exact numbers, ranges, and vague category words all supervise the same distribution. Zero-shot questions are answered by integrating the posterior over the compiled clinical definition, open conjunctive queries follow from the same posteriors, conformal intervals provide coverage guarantees, and every answer is explained through the attribute it depends on. On 30\,k test windows from 430 unseen subjects across the 16 sources of PulseLM, PropAlign reaches 0.554 mean balanced accuracy over 12 question categories without any answer labels. This is 12.5 points above a contrastive baseline (0.429) and on par with a fully supervised classifier (0.551); on the seven categories defined by measurable quantities, PropAlign outperforms supervision (0.570 vs.\ 0.511). The same posteriors estimate heart rate within 3.1~bpm, give conformal intervals with near-nominal coverage, and answer unseen compositional queries with AUROC 0.92--0.97 (contrastive: 0.30--0.71). Auditing the compiler also reveals where textbook definitions and benchmark labels disagree, a gap that ten labels per class close.%<ABS-CROSS>
+%</ABS-CROSS>
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -63,9 +64,9 @@ We therefore propose \pa, a PPG--language alignment framework in which language 
 \textbf{Contributions.} This work makes the following contributions.
 \begin{itemize}
 \item \emph{Measurable-proposition alignment:} free text supervises physiological posteriors through set constraints, unifying exact numbers, ranges and category words, including a joint systolic--diastolic grid that represents guideline BP stages exactly.
-\item \emph{Definition-compiled zero-shot inference:} clinical definitions become probability queries. The resulting classifiers need no prompts or labels, extend to unseen conjunctive queries, and are calibrated (ECE 0.005).
+\item \emph{Definition-compiled zero-shot inference:} clinical definitions become probability queries. The resulting classifiers need no prompts or labels, extend to unseen conjunctive queries, and return probabilities rather than similarity scores.
 \item \emph{Faithful, uncertainty-aware explanations:} every answer decomposes into the posterior of a named attribute. A deletion test validates attribute-specific saliency, and conformal intervals~\cite{chernozhukov2021dcp} give coverage guarantees.
-\item \emph{Label efficiency and evaluation:} ten labels per class re-calibrate cut-points (0.530$\to$0.637). Ablations on a subject-disjoint VitalDB benchmark (110\,k windows, 2,610 patients) with sensor-derived ground truth isolate every design choice. Code is released.
+\item \emph{A multi-source evaluation with an auditable language interface:} on 16 PulseLM sources (30\,k test windows from 430 unseen subjects, 12 QA categories) we measure how often real descriptions compile (coverage $\ge$0.99 for 11 categories), test transfer to wearables held out of training, show that clinical definitions and benchmark label conventions can disagree, and show that a few labels repair the gap by re-fitting cut-points only. Code is released.
 \end{itemize}
 
 %=====================================================================
@@ -75,7 +76,7 @@ We therefore propose \pa, a PPG--language alignment framework in which language 
 Abbaspourazad~\emph{et al.}~\cite{abbaspourazad2024largescale} showed that contrastive encoders trained on large wearable cohorts predict demographics and health status. PaPaGei~\cite{pillai2025papagei} added morphology-aware objectives on open clinical data, Pulse-PPG~\cite{saha2025pulseppg} pre-trained on field data, and AnyPPG~\cite{nie2026anyppg} and $\Sigma$-PPG~\cite{guo2026sigmappg} target robustness across devices and signal quality. NormWear~\cite{luo2024normwear} and Chronos~\cite{ansari2024chronos} generalize across modalities and time series. These encoders are queried through probes or fine-tuning. \pa{} is complementary: its posterior heads can sit on any such backbone and make it answerable in clinical units.
 
 \subsection{Physiological Signal--Language Models}
-CLIP-style~\cite{radford2021clip} language supervision has been applied to ECG (METS~\cite{li2024mets}, MERL~\cite{liu2024merl}) and wearables (SensorLM~\cite{zhang2025sensorlm}). PulseLM~\cite{pham2026pulselm} released 1.3\,M PPG windows with descriptions and QA, benchmarked with contrastive and LLM-adapter models, and PPG-LM~\cite{wang2026ppglm} couples a PPG encoder to an LLM. Health-LLM~\cite{kim2024healthllm} and PH-LLM~\cite{cosentino2025phllm} reason over numeric wearable summaries. All of them embed numbers as tokens or leave the reasoning to the LLM; none compiles clinical semantics into measurable constraints on the signal.
+CLIP-style~\cite{radford2021clip} language supervision has been applied to ECG (METS~\cite{li2024mets}, MERL~\cite{liu2024merl}) and wearables (SensorLM~\cite{zhang2025sensorlm}). PulseLM~\cite{pham2026pulselm} released over a million PPG windows with descriptions and QA, benchmarked with contrastive and LLM-adapter models, and PPG-LM~\cite{wang2026ppglm} couples a PPG encoder to an LLM. Health-LLM~\cite{kim2024healthllm} and PH-LLM~\cite{cosentino2025phllm} reason over numeric wearable summaries. All of them embed numbers as tokens or leave the reasoning to the LLM; none compiles clinical semantics into measurable constraints on the signal.
 
 \subsection{Concepts and Faithful Explanation}
 Concept bottleneck models~\cite{koh2020cbm,oikarinen2023lfcbm} route predictions through interpretable concepts. \pa's posteriors act as a concept layer, but its concepts are \emph{distributions} in clinical units, the concept-to-answer map is a fixed clinical definition rather than a learned layer, and concept labels come from free text. This is interpretability by design~\cite{rudin2019stop}. Gradient attributions~\cite{sundararajan2017ig,shrikumar2017deeplift} then localize a named attribute's evidence in time.
@@ -102,7 +103,7 @@ A \emph{proposition} is a pair $(a, S_a)$ with $S_a\subseteq\mathcal{Y}_a$. The 
 \begin{equation}
 \mathcal{C}(t)=\{(a,S_a)\;:\;a \text{ is mentioned in } t\}.
 \end{equation}
-It is a small, auditable rule base (about 400 lines of regular expressions) that can be corrected without retraining. Exact values (``heart rate: 97~bpm'') become the bins within the reported precision. Ranges and comparatives (``HR above 100'') become intervals. Category words become their guideline region: ``bradycardic'' is HR $<60$, ``stage-2 hypertension'' is the AHA region on the BP grid, and ``SDNN reduced'' is SDNN $<20$~ms~\cite{shaffer2017hrv,nunan2010hrv}. Negations (``no atrial fibrillation'') become complements. Unmentioned attributes are absent, never negatives, unlike in caption matching, where every other caption in the batch is a negative.
+It is a small, auditable rule base (a single 440-line module of regular expressions) that can be corrected without retraining, and its coverage on real descriptions is measured, not assumed (Table~\ref{tab:main}). Exact values (``heart rate: 97~bpm'') become the bins within the reported precision. Ranges and comparatives (``HR above 100'') become intervals. Category words become their guideline region: ``bradycardic'' is HR $<60$, ``stage-2 hypertension'' is the AHA region on the BP grid, and ``SDNN reduced'' is SDNN $<20$~ms~\cite{shaffer2017hrv,nunan2010hrv}. Negations (``no atrial fibrillation'') become complements. Unmentioned attributes are absent, never negatives, unlike in caption matching, where every other caption in the batch is a negative.
 
 \subsection{Encoder and Attribute Posteriors}
 Each 10-s PPG window ($125$~Hz, $1250$ samples) is z-scored and stacked with its z-scored first derivative, which emphasizes the systolic upstroke and dicrotic notch. A light 1-D ResNet~\cite{he2016resnet} (stem stride 2, four stages of widths 32--64--128--192 with two residual blocks each, kernel 7, GELU) is followed by concatenated mean- and max-pooling and a two-layer projection to a 256-d embedding $z=f_\theta(x)$. One linear head per attribute outputs logits $u_a = W_a z$ and the posterior $p_a(\cdot\mid x)=\mathrm{softmax}(u_a)$. The model has 1.99\,M parameters (1.68\,M in the encoder) and runs in real time on a CPU.
@@ -127,7 +128,7 @@ which is the CRPS~\cite{gneiting2007scoring} with the target CDF left free insid
 where $B_a$ contains the windows whose text mentions $a$, and $\lambda=5$.
 
 \subsection{Zero-Shot Answers by Definition Compilation}
-A categorical clinical question $Q$ with options $c\in\mathcal{O}_Q$ is compiled into disjoint regions $D_c\subseteq\mathcal{Y}_a$ of the attribute it concerns, using published definitions: HR $<60$, 60--100, $>100$~bpm; the five AHA 2017 BP stages on the joint grid~\cite{whelton2018aha}; SDNN 20/100~ms, RMSSD 20/80~ms and pNN50 3/40\,\% HRV bands~\cite{shaffer2017hrv,nunan2010hrv}; and SpO$_2\ge 95$\,\%. The answer and its probability are
+A categorical clinical question $Q$ with options $c\in\mathcal{O}_Q$ is compiled into disjoint regions $D_c\subseteq\mathcal{Y}_a$ of the attribute it concerns, using published definitions: HR $<60$, 60--100, $>100$~bpm; the five AHA 2017 BP stages on the joint grid~\cite{whelton2018aha}; short-term HRV bands SDNN 20/100~ms, RMSSD 20/80~ms and pNN50 3/40\,\%~\cite{shaffer2017hrv,nunan2010hrv}; respiratory rate 12/20 breaths/min; and SpO$_2\ge 95$\,\%. Named classes (rhythm, SDB severity, signal quality, affective state) compile to their own bins. The answer and its probability are
 \begin{equation}
 \Prob(c\mid x)=\sum_{k\in D_c}p_a(k\mid x),\qquad \hat c=\arg\max_{c}\Prob(c\mid x).
 \label{eq:zeroshot}
@@ -144,17 +145,19 @@ Each answer is explained at two levels. The \emph{attribute level} shows the pos
 \section{Experimental Setup}
 \label{sec:setup}
 \subsection{Data}
-PulseLM~\cite{pham2026pulselm} is distributed under a gated licence that had not been granted at the time of the experiments. We therefore built a PulseLM-format benchmark from the public VitalDB intra-operative database~\cite{lee2022vitaldb}, using the open \texttt{ppg-windows} release of 10-s finger PPG windows at 125~Hz. Ground truth comes from \emph{other} sensors: monitor HR and SpO$_2$; arterial-line or cuff BP; ECG-derived SDNN and RMSSD; and the case table (age, sex, BMI). Descriptions follow PulseLM's VitalDB style. They use several templates, omit fields at random, and mention category words (``tachycardia'', ``hypertension stage~1'') in only some texts, while HRV and SpO$_2$ appear as numbers only. Multiple-choice QA items use PulseLM's five categories. Splits are \emph{subject-disjoint}: 80,000 training windows (1,395 patients), 15,000 validation windows (618) and 15,000 test windows (597), giving 58,433 test QA items. The drop-in loader runs unchanged on PulseLM.
+We use PulseLM v2~\cite{pham2026pulselm}, which pairs 1,079,562 ten-second PPG windows (125~Hz) from 16 public sources with free-text descriptions and multiple-choice QA. The sources span operating-room and intensive-care monitoring (VitalDB~\cite{lee2022vitaldb}, BIDMC~\cite{pimentel2017bidmc}, MIMIC-PERform, UQ-VitalSigns), cuff-BP studies (PPG-BP, UCI-BP, Sensors, BCG), arrhythmia and sleep cohorts (AF-PPG-ECG, PPG-Arrhythmia, SDB), and wearable or ear-worn devices (PPG-DaLiA~\cite{reiss2019deepppg}, WESAD~\cite{schmidt2018wesad}, WildPPG~\cite{meier2024wildppg}, EarSet, UTSA-PPG). We keep PulseLM's official splits, which we verified to be subject-disjoint, and cap every source at 15\,k/2\,k/3\,k training/validation/test windows so that no source dominates while small sources are kept whole. This gives 151,178 training windows (3,159 subjects), 19,972 validation windows (409) and 30,154 test windows (430), with 71,809 test QA items over the benchmark's 12 categories and answer mapping (SpO$_2$: normal/abnormal; SQI: good/noisy). Seven categories are \emph{defined}: the answer is a region of a numeric attribute (HR, BP, SDNN, RMSSD, pNN50, respiratory rate (RR), SpO$_2$). Five are \emph{named} classes (AF, arrhythmia type, sleep-disordered breathing (SDB) severity, signal quality (SQI) and affective state).
+
+Two properties of the corpus shape the interpretation. First, PulseLM's descriptions were generated from each source's metadata and often contain the category word (``heart rate: 93~bpm (normal)''). \pa{} never sees a QA label, but for named classes its zero-shot answer amounts to learning the class from these mentions. The defined categories are where compilation matters. Second, the benchmark's label rules are undocumented. Comparing text and labels shows that HR, RR and SpO$_2$ follow guideline cut-offs and BP largely does (Table~\ref{tab:main}), but the HRV labels follow 24-h conventions (SDNN 50/100~ms, RMSSD 20/50~ms) rather than short-term norms. We keep the pre-specified textbook definitions as the primary zero-shot setting and report the benchmark convention as a sensitivity analysis (Section~\ref{sec:defs}).
 
 \subsection{Baselines}
 All methods share the same encoder, augmentations and budget.
 (i) \emph{CLIP-style}~\cite{radford2021clip,pham2026pulselm}: the encoder plus a projection, aligned to a frozen MiniLM sentence encoder~\cite{reimers2019sbert,wang2020minilm} with a multi-positive InfoNCE loss. Zero-shot answers use the most similar option prompt, and the prompts include the clinical definition.
-(ii) \emph{Supervised CE}: the encoder with one softmax head per QA category, trained on the 80\,k training answers. It is an upper reference that uses labels \pa{} never sees.
+(ii) \emph{Supervised CE}: the encoder with one softmax head per QA category, trained on all training answers. It is an upper reference that uses labels \pa{} never sees.
 (iii) \emph{Chance} and \emph{majority-class} predictors.
 (iv) \emph{Point regression} (ablation): a Huber head on standardized attributes, turned into discretized Gaussian posteriors with the validation residual spread; it can use only exact numbers.
 
 \subsection{Implementation and Metrics}
-We use AdamW~\cite{loshchilov2019adamw} (lr $2{\times}10^{-3}$, weight decay $10^{-4}$), a one-cycle schedule, batch size 256, square-root source-balanced sampling, and label-preserving augmentations (amplitude scaling, additive noise, baseline wander, circular shift). Main models train for 6 epochs on 4 CPU cores in about 16 minutes. Ablations use 40\,k windows and 4 epochs. Because labels are highly imbalanced (75\,\% of HR answers are ``normal'', 99\,\% of SpO$_2$ answers are ``normal''), the primary metric is \emph{balanced accuracy}, averaged over the five categories. 95\,\% confidence intervals are $\pm1.96$ standard errors from a 500-replicate \emph{patient-level} cluster bootstrap. We also report mean absolute error (MAE) of the posterior median against stated values, empirical conformal coverage, the expected calibration error (ECE, 10 bins) of answer probabilities, and AUROC for open queries.
+We use AdamW~\cite{loshchilov2019adamw} (lr $2{\times}10^{-3}$, weight decay $10^{-4}$), a one-cycle schedule, batch size 256, square-root source-balanced sampling, and label-preserving augmentations (amplitude scaling, additive noise, baseline wander, circular shift). Main models train for 2,000 steps (about 3.4 passes over the data, 35 minutes on 4 CPU cores). Ablations use 1,000 steps. Labels are highly imbalanced, so the primary metric is \emph{balanced accuracy}, averaged over the 12 categories and, separately, over the seven defined ones. 95\,\% confidence intervals are $\pm1.96$ standard errors from a 300-replicate \emph{subject-level} cluster bootstrap. Because several sources have only one to three test subjects, these intervals are deliberately wide. We also report the mean absolute error (MAE) of the posterior median against stated values, empirical conformal coverage, the expected calibration error (ECE, 10 bins) of answer probabilities, and AUROC for open queries.
 
 %=====================================================================
 \section{Results}
@@ -163,70 +166,74 @@ We use AdamW~\cite{loshchilov2019adamw} (lr $2{\times}10^{-3}$, weight decay $10
 
 \begin{table}[!t]
 \centering
-\caption{Zero-shot QA on 597 unseen VitalDB patients (balanced accuracy). $^\dagger$Uses labels. Mean: 95\% patient-bootstrap CI.}
+\caption{Zero-shot QA on 430 unseen PulseLM subjects (balanced accuracy, 71,809 items). Compiler: coverage of test descriptions and agreement of compiled text with the official answer. $^\dagger$Uses labels. Bold: best zero-shot. CI: 95\% subject bootstrap.}
 \label{tab:main}
-\setlength{\tabcolsep}{2.6pt}
+\setlength{\tabcolsep}{2.1pt}
 \footnotesize
-\begin{tabular}{@{}lcccccc@{}}
-\toprule
-Method & HR & BP & SDNN & RMSSD & SpO$_2$ & Mean [95\% CI]\\
-\midrule
-Chance & .332 & .199 & .288 & .360 & .508 & .337 [.318,.357]\\
-Majority$^\dagger$ & .333 & .200 & .333 & .333 & .500 & .340 [.325,.355]\\
-CLIP-style & .832 & .227 & .256 & .376 & \textbf{.588} & .456 [.432,.479]\\
-\textbf{\pa{} (zero-shot)} & \textbf{.939} & .269 & \textbf{.497} & \textbf{.441} & .506 & \textbf{.530} [.507,.554]\\
-\midrule
-Supervised CE$^\dagger$ & .927 & .276 & .471 & .499 & .540 & .543 [.520,.566]\\
-\pa{} 10-shot$^\dagger$ & .910 & .269 & .800 & .613 & .593 & .637 [.619,.655]\\
-\bottomrule
-\end{tabular}
+%<TAB-MAIN>
+%</TAB-MAIN>
 \end{table}
 
-Table~\ref{tab:main} reports the main comparison. Without seeing a single answer label, \pa{} reaches 0.530 mean balanced accuracy, 7.4 points above the contrastive baseline (CIs do not overlap) and within the confidence interval of the supervised classifier (0.543), which was trained on 80\,k labelled answers. Raw accuracy agrees (0.851, 0.850 and 0.420). Gains are largest where definitions threshold a quantity the PPG encodes. On HR, \pa{} (0.939) even beats the supervised model (0.927), since a well-localized posterior inherits the exact cut-off. On SDNN it doubles CLIP-style (0.497 vs.\ 0.256, below chance): HRV texts carry only numbers, and a sentence encoder cannot tell ``SDNN 18~ms'' from ``81~ms''.
+Table~\ref{tab:main} reports the main comparison. Without seeing a single answer label, \pa{} reaches 0.554 mean balanced accuracy over the 12 categories, 12.5 points above the contrastive baseline (0.429; the subject-bootstrap intervals do not overlap) and on par with the supervised classifier trained on every training answer (0.551). The picture differs sharply between the two groups of categories. On the seven \emph{defined} categories, where the answer is a region of a measurable quantity, zero-shot \pa{} beats both CLIP-style (0.570 vs.\ 0.442) and supervision (0.511). It is the best method on five of the seven, with the largest margins on RR (0.550 vs.\ 0.277 supervised) and SDNN (0.608 vs.\ 0.485), and it also beats supervision on BP stage (0.316 vs.\ 0.266). A supervised head must learn every cut-off from imbalanced labels and collapses onto the majority class when a source contributes few minority examples. \pa{} learns the quantity from all descriptions and receives the cut-off from the definition. CLIP-style is near chance on all three HRV categories (0.33--0.41), where descriptions carry only numbers.
 
-Two categories are hard for \emph{every} method. Calibration-free BP staging from finger PPG is notoriously difficult~\cite{mukkamala2015ptt,elhajj2020review}; all methods score 0.23--0.28. SpO$_2$ is unlearnable here: the windows are single-wavelength, whereas oximetry needs the red/infrared ratio~\cite{tamura2019spo2}, and 99.4\,\% are ``normal''. \pa's posterior rightly sits at the population mode (MAE 0.74 vs.\ 0.75 for the mean predictor); CLIP's higher score reflects noise on a near-constant label (its accuracy is 0.44 vs.\ 0.99).
+On the five \emph{named} categories, supervision wins (0.608 vs.\ 0.532), almost entirely through signal quality: SQI is stated in only 48\,\% of descriptions, and where stated it agrees with the label in 57\,\% of cases (Table~\ref{tab:main}, compiler columns). Supervision learns the label's own notion of quality, which the text does not convey. For AF, arrhythmia type, SDB and affect, \pa{} matches the supervised model ($\pm$0.03), as expected when the text names the class. Calibration-free BP staging is hard for every method~\cite{mukkamala2015ptt,elhajj2020review}: all score 0.27--0.37, CLIP-style being best here, and SpO$_2$ from mostly single-wavelength windows~\cite{tamura2019spo2} is at or below chance for both zero-shot methods.
+
+\subsection{When Definitions and Label Conventions Disagree}
+\label{sec:defs}
+The compiler audit (Table~\ref{tab:main}) exposes a fact that a contrastive model would silently absorb: the benchmark's SDNN labels agree with the textbook short-term definition for only 70\,\% of stated values, because the labels use a 24-h convention (low $<$50~ms). Compiling the benchmark convention instead (SDNN 50/100~ms, RMSSD 20/50~ms, pNN50 5/25\,\%) changes zero-shot SDNN/RMSSD/pNN50 accuracy from 0.608/0.654/0.534 to 0.528/0.667/0.544: matching the convention helps only where the posterior is sharp around the new cut-off. Re-fitting cut-points on the posterior median with 10 labels per class gives 0.690/0.631/0.579. Definitions are thus an explicit, inspectable part of the model: when a site's convention differs, it can be stated, compiled and tested in seconds without retraining, and a handful of labels repairs the residual mismatch.
+
+\subsection{Sources and Unseen Wearables}
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_sources.pdf}
+\caption{Left: zero-shot balanced accuracy of \pa{} per source and category (blank: category not available in that source; W: wearable). Right: wearable sources evaluated with models trained with (``seen'') and without (``unseen'') any wearable data.}
+\label{fig:sources}
+\end{figure*}
+
+Fig.~\ref{fig:sources} (left) breaks results down by source. HR is answered well where its range is diverse (Sensors 0.96, UCI-BP 0.90, VitalDB 0.84, PPG-DaLiA 0.82), AF in MIMIC-PERform reaches 0.85 and BIDMC SpO$_2$ 0.99, and VitalDB HRV reaches 0.68--0.73. HRV from free-living wrist PPG (WildPPG, UTSA-PPG: 0.34--0.46) remains hard, as motion corrupts the beat timing that HRV needs. Other weak cells sit in sources with one or two test subjects (e.g., BCG). \pa{} has the highest mean of the three main models in 9 of 16 sources. %<CROSS>
+%</CROSS>
 
 \subsection{Physiological Concepts and Conformal Coverage}
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_concepts.pdf}
-\caption{Posterior medians vs.\ values stated in unseen descriptions (dashed: identity), and empirical vs.\ nominal coverage of conformal intervals (right); HR is conservative because its posteriors are narrower than the 2-bpm bins.}
+\caption{Posterior medians vs.\ values stated in unseen descriptions across all sources (dashed: identity), and empirical vs.\ nominal coverage of conformal intervals calibrated on the validation split (right).}
 \label{fig:concepts}
 \end{figure*}
 
-The posteriors are also accurate estimators (Fig.~\ref{fig:concepts}): HR MAE is 1.39~bpm (mean predictor 11.2) over 10,885 windows, SDNN/RMSSD 6.3/6.8~ms, and age 9.2~years, consistent with PPG vascular ageing. SBP/DBP reach 14.0/8.4~mmHg (mean predictor 17.2/10.1), the known limit of calibration-free cuffless BP~\cite{mukkamala2015ptt}, which the wide BP posteriors honestly signal. At $1-\alpha=0.9$, conformal coverage on patient-disjoint data is 0.954 (HR), 0.917 (SDNN), 0.910 (RMSSD), 0.955 (age) and 0.927 (BMI), with mean HR intervals 6.7~bpm wide.
+The posteriors are also estimators in clinical units (Fig.~\ref{fig:concepts}). Across 18,142 test windows from ten sources, HR MAE is 3.1~bpm. Respiratory rate (2.3 breaths/min), SpO$_2$ (0.9 points) and BMI (3.0~kg/m$^2$) are close to the spread of their stated values. SDNN/RMSSD errors (18.8/18.9~ms) are dominated by a heavy right tail of high-variability windows. SBP/DBP reach 16.5/9.0~mmHg, the known limit of calibration-free cuffless BP~\cite{mukkamala2015ptt}. At $1-\alpha=0.9$, conformal coverage on subject-disjoint data is 0.929 (HR), 0.937 (SDNN), 0.938 (RMSSD), 0.901 (RR), 0.943 (SpO$_2$) and 0.909 (BMI), with mean HR intervals of 13.8~bpm. Only age (0.819) under-covers, since its validation subjects are not exchangeable with the test subjects.
 
-\subsection{Calibration, Label Efficiency and Data Scaling}
+\subsection{Calibration and Label Efficiency}
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig_efficiency.pdf}
-\caption{Left: re-fitting only the cut-points with $k$ labels per class (mean $\pm$ s.d., 5 draws) beats full supervision from $k{=}5$. Right: reliability of zero-shot answer probabilities (ECE 0.005).}
+\caption{Left: re-fitting only the cut-points with $k$ labels per class (mean $\pm$ s.d. over draws), defined categories. Right: reliability of zero-shot answer probabilities.}
 \label{fig:efficiency}
 \end{figure}
 
-The answer probabilities of Eq.~\eqref{eq:zeroshot} are almost perfectly calibrated (ECE 0.005; Fig.~\ref{fig:efficiency}, right), which matters for alarm thresholds and is not offered by similarity scores. When a hospital wants its own label conventions, re-fitting only the cut-points with $k$ labels per class gives 0.562 at $k{=}2$, 0.623 at $k{=}5$ (above full supervision) and 0.655 at $k{=}100$ (left). The largest gain is on SDNN (0.497$\to$0.800 at $k{=}10$): the posterior median orders patients well but is compressed toward the population mode, which a cut-point shift absorbs.
+Answer probabilities from Eq.~\eqref{eq:zeroshot} have an ECE of 0.086 (Fig.~\ref{fig:efficiency}, right). This is higher than on a single clean source, because several sources have label conventions the definitions do not encode, but the probabilities remain usable for thresholds, unlike similarity scores. Re-fitting only the cut-points improves the defined categories from 0.570 to 0.599 with 10 labels per class (left). Gains are largest for RR (0.550$\to$0.667) and SDNN, while HR, whose definition already matches its labels, loses slightly (0.827$\to$0.809), a reminder that cut-points should be re-fitted only where conventions differ.
 
 \subsection{Open Compositional Queries}
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_queries.pdf}
-\caption{ROC curves for open conjunctive queries unseen in training (\pa: compiled probabilities; CLIP-style: similarity to the query sentence). Right: deletion test; zeroing salient samples (solid) changes the model's estimate far more than zeroing random ones (dotted).}
+\caption{ROC curves for open conjunctive queries unseen in training (\pa: compiled probabilities; CLIP-style: similarity to the query sentence). Right: deletion test; zeroing salient samples (solid) changes the model's estimate more than zeroing random ones (dotted).}
 \label{fig:queries}
 \end{figure*}
 
-Real monitoring logic is compositional (``tachycardic \emph{and} low variability''). We evaluated three conjunctive queries with ground truth from the stated values (Fig.~\ref{fig:queries}). \pa{} reaches AUROC 0.995 for ``HR $>90$ $\wedge$ SDNN $<30$'' (CLIP: 0.977), 0.941 for ``HR $<70$ $\wedge$ RMSSD $>40$'' (CLIP: 0.452, i.e., \emph{below chance}), and 0.937 for ``SBP $\ge130$ $\wedge$ HR $>80$'' (CLIP: 0.808). The second query exposes embedding similarity: ``HR below 70 and RMSSD above 40'' shares its words with high-HR, low-RMSSD descriptions while the inequalities are reversed. \pa{} handles it by construction.
+Monitoring logic is compositional (``tachycardic \emph{and} low variability''). We evaluated three conjunctive queries with ground truth from stated values (7--8\,k windows each; Fig.~\ref{fig:queries}). \pa{} reaches AUROC 0.964 for ``HR $>90$ $\wedge$ SDNN $<30$'', 0.966 for ``HR $<70$ $\wedge$ RMSSD $>40$'' and 0.923 for ``SBP $\ge130$ $\wedge$ HR $>80$''. CLIP-style reaches 0.495, 0.299 and 0.713. The second query is \emph{below chance} for embedding similarity: ``heart rate below 70 and RMSSD above 40'' shares its words with high-HR, low-RMSSD descriptions while the inequalities are reversed. \pa{} handles it by construction.
 
 \subsection{Faithful Explanations}
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=0.86\textwidth]{figures/fig_explain.pdf}
-\caption{Two zero-shot answers on unseen patients. Right: posterior of the attribute named by the question, coloured by compiled clinical region (answer probability = mass per region). Left: attribute-specific saliency (shaded) on the waveform.}
+\caption{Two zero-shot answers on unseen subjects. Right: posterior of the attribute named by the question, coloured by compiled clinical region (answer probability = mass per region). Left: attribute-specific saliency (shaded) on the waveform.}
 \label{fig:explain}
 \end{figure*}
 
-In Fig.~\ref{fig:explain}, ``What is the SDNN category?'' is answered ``low'' with $P=0.94$ because 94\,\% of the SDNN posterior lies below 20~ms, evidence a clinician reads in milliseconds; saliency sits on systolic upstrokes and peaks, the fiducials of inter-beat timing. In the second case the BP posterior straddles the stage-1/2 boundary: the answer ``stage~2'' is right but carries only $P=0.48$, an uncertainty a monitor should communicate.
-
-To test faithfulness, we zeroed the top-$q$ salient samples of 400 test windows and measured the relative change of the model's own estimate, versus zeroing random samples (Fig.~\ref{fig:queries}, right). At 10\,\%, salient deletion changes SDNN by 34.3\,\% vs.\ 6.3\,\% (5.4$\times$), SBP by 3.2 vs.\ 1.5\,\% and HR by 0.6 vs.\ 0.2\,\%, and the ordering holds at every level from 2.5 to 30\,\%. HR, estimated from whole-window periodicity, is robust to both; SDNN hinges on a few beat landmarks, which saliency finds.
+%<EXPLAIN>
+%</EXPLAIN>
+To test faithfulness, we zeroed the top-$q$ salient samples of 400 test windows and measured the relative change of the model's own estimate, versus zeroing random samples (Fig.~\ref{fig:queries}, right). At 10\,\%, salient deletion changes SDNN by 71\,\% vs.\ 26\,\% (2.8$\times$), HR by 2.7 vs.\ 1.7\,\% and SBP by 5.1 vs.\ 4.3\,\%, and the ordering holds at every level from 2.5 to 30\,\%. SDNN hinges on a few beat landmarks, which saliency finds. HR, estimated from whole-window periodicity, is robust to both.
 
 %=====================================================================
 \section{Ablation Studies}
@@ -282,12 +289,19 @@ Table~\ref{tab:ablation} and Fig.~\ref{fig:ablation} isolate each design choice.
 
 \textbf{Scope.} \pa{} is zero-shot with respect to answer labels, not physiology: it needs descriptions that mention attributes and answers only questions that compile into its vocabulary. Questions outside it (``Is the patient in pain?'') still need an LLM; a natural pairing lets an LLM translate open questions into \pa{} queries, so it reasons over calibrated posteriors rather than raw tokens.
 
-\textbf{Limitations.} (i) All results come from one intra-operative database standing in for PulseLM; ambulatory wrist PPG with motion and diverse skin tones remains to be tested, and the released code runs unchanged on PulseLM. (ii) Descriptions are generated from sensor values and are cleaner than clinical notes; the vague-text ablation only partly simulates this. (iii) For HRV, the compiled cut-offs coincide with those used to create the QA labels, favouring zero-shot compilation on those two categories; HR, BP and SpO$_2$ use published guidelines. (iv) Each configuration has one training seed, although patient-level bootstrap CIs capture test variability. (v) BP and SpO$_2$ results reflect physical limits of single-wavelength, uncalibrated finger PPG; \pa{} must not be used to stage hypertension clinically.
+\textbf{What PulseLM can and cannot tell us.} Its descriptions were machine-generated from source metadata, so they are cleaner than clinical notes and often contain the category word; for named classes, \pa{} learns the class from these mentions and is zero-shot only in that it never sees a QA label. The compiler audit also exposed issues in the benchmark itself: in UCI-BP, descriptions that say ``(Elevated)'' are labelled normal (273 cases in our audit), the SQI labels disagree with the text-stated quality, and pNN50 classes overlap. Results on SQI and pNN50 are therefore bounded by label noise as much as by the model.
+
+\textbf{Limitations.} (i) We used a source-capped subset of PulseLM (201\,k of 1.08\,M windows) and a small CPU-trained encoder; larger backbones~\cite{pillai2025papagei,saha2025pulseppg} and the full corpus should raise all methods. (ii) Several sources have one to three test subjects, so per-source numbers are anecdotal and our confidence intervals are wide by design. (iii) Each configuration was trained with one seed; subject-level bootstrap captures test variability but not training variability. (iv) The compiler is rule-based and English-only; unseen phrasings are dropped rather than misread, which is safe but lowers coverage (SQI: 0.48). (v) BP and SpO$_2$ results reflect physical limits of uncalibrated, mostly single-wavelength PPG; \pa{} must not be used to stage hypertension clinically.
 
 %=====================================================================
 \section{Conclusion}
 \label{sec:conclusion}
 \pa{} aligns PPG with clinical language by compiling text into measurable propositions rather than embedding it. A small encoder learns calibrated attribute posteriors from free text, and clinical questions become label-free probability queries that match supervised accuracy, answer open compositional queries, carry conformal guarantees, and are explained in clinical units. We hope this view of language as \emph{measurement} rather than caption is useful beyond PPG, for ECG, accelerometry and any sensor whose clinical vocabulary is ultimately a vocabulary of quantities.
+
+\section*{Acknowledgment}
+% IEEE policy requires disclosing AI-generated content (text, code, figures) in the acknowledgments.
+% Authors: edit this statement so that it accurately describes how AI tools were used, and verify all content.
+The authors used an AI coding and writing assistant to help implement the experiments and draft parts of this manuscript. The authors reviewed, verified and take full responsibility for all code, results and text.
 
 \bibliographystyle{IEEEtran}
 \bibliography{refs}
