@@ -368,23 +368,9 @@ def save(fig, name):
     plt.close(fig)
 
 
-# Fig: zero-shot QA
-meths = [("Chance", COL["chance"]), ("CLIP-style (zero-shot)", COL["clip"]), ("PropAlign (zero-shot)", COL["propalign"]),
-         ("PropAlign (10-shot cut-points)*", COL["kshot"]), ("Supervised CE*", COL["supervised"])]
-fig, ax = plt.subplots(figsize=(3.5, 2.25))
-xs = np.arange(len(CATS) + 1); w = 0.16
-for j, (m, c) in enumerate(meths):
-    vals = [R["main"][m][k]["bal_acc"] for k in CATS] + [R["main"][m]["mean"]["bal_acc"]]
-    ax.bar(xs + (j - 2) * w, vals, w, color=c, label=m.replace("*", "$^\\dagger$"), lw=0)
-    lo, hi = R["main_ci"][m]
-    ax.errorbar(xs[-1] + (j - 2) * w, vals[-1], yerr=[[vals[-1] - lo], [hi - vals[-1]]], color="#333", lw=0.8,
-                capsize=1.5)
-ax.set_xticks(xs); ax.set_xticklabels([CAT_SHORT[k] for k in CATS] + ["Mean (95% CI)"])
-ax.set_ylabel("Balanced accuracy"); ax.set_ylim(0, 1.0); ax.axvline(len(CATS) - 0.5, color="#ccc", lw=0.6)
-ax.tick_params(axis="x", labelsize=6.5); ax.set_xticklabels([CAT_SHORT[k] for k in CATS] + ["Mean"])
-ax.legend(ncol=2, fontsize=5.6, loc="upper center", bbox_to_anchor=(0.5, 1.34), frameon=False, columnspacing=0.8,
-          handlelength=1.2)
-save(fig, "fig_zeroshot")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import figs_from_json  # noqa: E402
+figs_from_json.make(R, FIG)
 
 # Fig: concepts (3 hexbins + coverage curve)
 fig, axs = plt.subplots(1, 4, figsize=(7.16, 1.9), gridspec_kw={"wspace": 0.45})
@@ -415,38 +401,6 @@ ax.set_xlabel("nominal coverage", fontsize=6.8); ax.set_ylabel("empirical covera
 ax.legend(fontsize=5.8, loc="lower right"); ax.set_title("Conformal intervals", fontsize=7)
 save(fig, "fig_concepts")
 
-# Fig: label efficiency + data scaling + reliability
-fig, axs = plt.subplots(1, 3, figsize=(7.16, 1.95), gridspec_kw={"wspace": 0.4})
-ax = axs[0]
-kk = list(R["kshot_curve"]); mu = [np.mean(R["kshot_curve"][k]) for k in kk]; sd = [np.std(R["kshot_curve"][k]) for k in kk]
-ax.errorbar(kk, mu, yerr=sd, color=COL["kshot"], marker="o", ms=3, lw=1.1, capsize=2, label="PropAlign + k-shot cut-points")
-ax.axhline(R["main"]["PropAlign (zero-shot)"]["mean"]["bal_acc"], color=COL["propalign"], lw=1, label="PropAlign zero-shot")
-ax.axhline(R["main"]["Supervised CE*"]["mean"]["bal_acc"], color=COL["supervised"], lw=1, ls="--", label="Supervised (80k labels)")
-ax.axhline(R["main"]["CLIP-style (zero-shot)"]["mean"]["bal_acc"], color=COL["clip"], lw=1, ls=":", label="CLIP-style zero-shot")
-ax.set_xscale("log"); ax.set_xlabel("labelled examples per class (k)"); ax.set_ylabel("mean balanced acc.")
-ax.legend(fontsize=5.4, loc="lower right"); ax.set_title("Label efficiency", fontsize=7)
-ax = axs[1]
-if "ablations" in R:
-    sizes = [(10000, "propalign_n10k"), (20000, "propalign_n20k"), (40000, "propalign_base"), (80000, "propalign_n80k")]
-    sizes = [(n, t) for n, t in sizes if t in R["ablations"]]
-    if sizes:
-        ax.plot([n for n, _ in sizes], [R["ablations"][t]["zs_bal_acc"] for _, t in sizes], "o-", color=COL["propalign"],
-                ms=3, lw=1.1, label="zero-shot bal. acc.")
-        ax2 = ax.twinx()
-        ax2.plot([n for n, _ in sizes], [R["ablations"][t]["concepts"]["hr"]["mae"] for _, t in sizes], "s--",
-                 color=COL["regress"], ms=3, lw=1, label="HR MAE (bpm)")
-        ax2.set_ylabel("HR MAE (bpm)", color=COL["regress"], fontsize=6.8); ax2.spines["right"].set_visible(True)
-        ax2.tick_params(axis="y", colors=COL["regress"])
-        ax.set_xscale("log"); ax.set_xticks([10000, 20000, 40000, 80000]); ax.set_xticklabels(["10k", "20k", "40k", "80k"])
-ax.set_xlabel("described training windows"); ax.set_ylabel("mean balanced acc.", color=COL["propalign"])
-ax.set_title("Scaling with paired text", fontsize=7)
-ax = axs[2]
-cx, cy, cn = zip(*R["reliability"])
-ax.bar(cx, cy, width=0.08, color=COL["propalign"], alpha=0.8, lw=0)
-ax.plot([0, 1], [0, 1], color="#999", ls="--", lw=0.7)
-ax.set_xlabel("answer probability"); ax.set_ylabel("observed accuracy")
-ax.set_title(f"Answer calibration (ECE {R['answer_ece']:.3f})", fontsize=7)
-save(fig, "fig_efficiency")
 
 # Fig: compositional ROC + deletion
 fig, axs = plt.subplots(1, 4, figsize=(7.16, 1.85), gridspec_kw={"wspace": 0.42})
@@ -512,40 +466,6 @@ for row, (n, i, c, a) in enumerate(ex_items[:2]):
     ax.set_title("attribute posterior", fontsize=7)
 save(fig, "fig_explain")
 
-# Fig: ablations -- (a) robustness to vague text, (b) per-variant answer quality vs calibration
-if "ablations" in R and all(t in R["ablations"] for t in ["propalign_base", "regress_base"]):
-    A = R["ablations"]
-    fig, axs = plt.subplots(1, 3, figsize=(7.16, 1.9), gridspec_kw={"wspace": 0.42, "width_ratios": [1, 1, 1.25]})
-    ax = axs[0]
-    for kind, tags, col, lab in [("pa", [("propalign_base", 0), ("propalign_coarse50", 50), ("propalign_coarse90", 90)],
-                                  COL["propalign"], "PropAlign (set-censored)"),
-                                 ("rg", [("regress_base", 0), ("regress_coarse90", 90)], COL["regress"],
-                                  "Point regression")]:
-        pts = [(x, A[t]["zs_bal_acc"]) for t, x in tags if t in A]
-        ax.plot(*zip(*pts), "o-", color=col, label=lab, ms=3.5)
-    ax.set_xlabel("% numeric HR/BP statements\nreplaced by category words"); ax.set_ylabel("zero-shot mean bal. acc.")
-    ax.legend(fontsize=5.8, frameon=False); ax.set_title("Robustness to vague language", fontsize=7)
-    ax = axs[1]
-    pts = [(x, A[t]["concepts"]["hr"]["mae"], A[t]["concepts"]["sbp"]["mae"]) for t, x in
-           [("propalign_base", 0), ("propalign_coarse50", 50), ("propalign_coarse90", 90)] if t in A]
-    rpts = [(x, A[t]["concepts"]["hr"]["mae"]) for t, x in [("regress_base", 0), ("regress_coarse90", 90)] if t in A]
-    ax.plot([p_[0] for p_ in pts], [p_[1] for p_ in pts], "o-", color=COL["propalign"], ms=3.5, label="PropAlign HR")
-    ax.plot([p_[0] for p_ in rpts], [p_[1] for p_ in rpts], "o-", color=COL["regress"], ms=3.5, label="Regression HR")
-    ax.set_xlabel("% statements made vague"); ax.set_ylabel("HR MAE (bpm)"); ax.legend(fontsize=5.8, frameon=False)
-    ax.set_title("Concept accuracy under vague text", fontsize=7)
-    ax = axs[2]
-    var = [("propalign_base", "Full"), ("propalign_nocrps", "\u2212CRPS"), ("regress_base", "Regression"),
-           ("propalign_coarse90", "Vague 90%"), ("regress_coarse90", "Regr. vague")]
-    var = [(t, n) for t, n in var if t in A]
-    y = np.arange(len(var))
-    ax.barh(y + 0.2, [A[t]["zs_bal_acc"] for t, _ in var], 0.38, color=COL["propalign"], label="mean bal. acc.")
-    ax.barh(y - 0.2, [A[t]["query_auroc"] for t, _ in var], 0.38, color=COL["kshot"], label="query AUROC")
-    for k, (t, _) in enumerate(var):
-        ax.text(1.0, k, f"ECE {A[t]['ece']:.3f}", va="center", fontsize=5.6, color="#333")
-    ax.set_yticks(y); ax.set_yticklabels([n for _, n in var], fontsize=6.3); ax.invert_yaxis()
-    ax.set_xlim(0.3, 1.18); ax.legend(fontsize=5.6, frameon=False, loc="lower right", bbox_to_anchor=(1.02, -0.02))
-    ax.set_title("Ablated variants (40k windows)", fontsize=7)
-    save(fig, "fig_ablation")
 
 R["examples"] = [{"item": int(n), "window": int(i), "category": c, "truth": a, "probs": pa_prob[n],
                   "text": str(te["text"][i])} for n, i, c, a in ex_items[:2]]

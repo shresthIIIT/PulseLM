@@ -34,9 +34,10 @@ doc = (r"\documentclass{article}\usepackage{amsmath,amssymb,graphicx,booktabs}" 
        r"\caption{Graphical abstract.}\end{figure}" "\n" + body +
        "\n\\section*{References}\n\\end{document}\n")
 doc = doc.replace("PropAlign{}", "PropAlign")
+doc = doc.replace("$^\\dagger$", "\u2020")
 tmp = os.path.join(D, "_docx_tmp.tex")
 open(tmp, "w").write(doc)
 subprocess.run(["pandoc", tmp, "-f", "latex", "-o", OUT, "--citeproc", "--bibliography", os.path.join(D, "refs.bib"),
-                "--csl", CSL, "--resource-path", D, "-M", "link-citations=true"], check=True, cwd=D)
+                "--csl", CSL, "--resource-path", D, "-M", "link-citations=true", "--number-sections"], check=True, cwd=D)
 os.remove(tmp)
 print("wrote", OUT)
