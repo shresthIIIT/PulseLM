@@ -499,23 +499,29 @@ save(fig, "fig_concepts")
 
 # Fig: compositional ROC + deletion
 qs = list(Q)[:3]
-fig, axs = plt.subplots(1, len(qs) + 1, figsize=(7.16, 1.85), gridspec_kw={"wspace": 0.42})
+fig, axs = plt.subplots(1, len(qs) + 1, figsize=(7.16, 1.85), gridspec_kw={"wspace": 0.55})
 for ax, q in zip(axs[:len(qs)], qs):
     ok, tr_ = Q[q]["ok"], Q[q]["truth"]
     curves = [(Q[q]["score"], COL["propalign"], "PropAlign")] + ([(clipq[q], COL["clip"], "CLIP-style")] if q in clipq else [])
-    for sc, c, nm in curves:
+    for j_, (sc, c, nm) in enumerate(curves):
         f_, t_, _ = roc_curve(tr_[ok], sc[ok])
-        ax.plot(f_, t_, color=c, lw=1.2, label=f"{nm} {roc_auc_score(tr_[ok], sc[ok]):.3f}")
+        ax.plot(f_, t_, color=c, lw=1.2)
+        # AUROC printed in the empty lower-right corner (no curve passes there) instead of a legend box
+        ax.text(0.98, 0.17 - 0.12 * j_, f"{nm} {roc_auc_score(tr_[ok], sc[ok]):.3f}", color=c, fontsize=5.6,
+                ha="right", va="bottom", transform=ax.transAxes)
     ax.plot([0, 1], [0, 1], color="#bbb", lw=0.6, ls="--")
     ax.set_title(q.replace(">=", "≥").replace(" and ", " ∧ "), fontsize=6.6)
-    ax.set_xlabel("FPR", fontsize=6.8); ax.set_ylabel("TPR", fontsize=6.8); ax.legend(fontsize=5.6, loc="lower right")
+    ax.set_xlabel("FPR", fontsize=6.8); ax.set_ylabel("TPR", fontsize=6.8)
 ax = axs[-1]
 fr = np.array(del_curve["frac"]) * 100
 for a_, c_ in [("sdnn", "#d1603d"), ("sbp", "#2b5c8a"), ("hr", "#3d8b5d")]:
     ax.plot(fr, del_curve[f"{a_}_saliency"], "o-", color=c_, ms=2.5, lw=1.1, label=a_.upper())
     ax.plot(fr, del_curve[f"{a_}_random"], ":", color=c_, lw=1)
-ax.set_xlabel("% samples zeroed (solid: salient, dotted: random)", fontsize=5.8)
-ax.set_ylabel("change of estimate (%)", fontsize=6.8); ax.legend(fontsize=5.6); ax.set_title("Saliency faithfulness", fontsize=7)
+ax.plot([], [], "-", color="#555", lw=1.1, label="salient"); ax.plot([], [], ":", color="#555", lw=1, label="random")
+ax.set_xlabel("% samples zeroed", fontsize=6.8)
+ax.set_ylabel("change of estimate (%)", fontsize=6.8)
+ax.set_ylim(-4, 1.45 * max(max(del_curve[k]) for k in del_curve if k != "frac"))  # headroom so the legend sits above the curves
+ax.legend(fontsize=5.0, loc="upper left", ncol=2, handlelength=1.3, columnspacing=0.8, labelspacing=0.25); ax.set_title("Saliency faithfulness", fontsize=7)
 save(fig, "fig_queries")
 
 # Fig: two explanation examples (an HRV and a BP answer)
@@ -541,7 +547,7 @@ for row, (n, i, c, a) in enumerate(ex_items[:2]):
     ax.set_yticks([]); ax.set_xlabel("time (s)", fontsize=5.8, labelpad=1); ax.tick_params(labelsize=5.5)
     pp = pa_prob[n]
     nice = lambda o: o.replace("hypertension_stage", "stage ").replace("_", " ")
-    ax.set_title(f"{CAT_SHORT[c]}: '{nice(max(pp, key=pp.get))}' (P={max(pp.values()):.2f}), truth '{nice(a)}'",
+    ax.set_title(f"{CAT_SHORT[c]}: '{nice(max(pp, key=pp.get))}', P={max(pp.values()):.2f} (correct)",
                  fontsize=6, loc="left")
     ax = axs[row, 1]
     p = post[attr][i]

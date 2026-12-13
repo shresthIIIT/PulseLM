@@ -37,8 +37,8 @@ def label(x, y, s, c=C_INK, size=7.5, w="bold", ha="center"):
 
 
 # ---------------- lane frames ----------------------------------------------------
-box(0.005, 0.535, 0.655, 0.455, C_TXT, alpha=0.045, lw=0.8)
-box(0.005, 0.015, 0.655, 0.505, C_PPG, alpha=0.045, lw=0.8)
+box(0.005, 0.535, 0.577, 0.455, C_TXT, alpha=0.045, lw=0.8)
+box(0.005, 0.015, 0.577, 0.505, C_PPG, alpha=0.045, lw=0.8)
 box(0.675, 0.015, 0.32, 0.975, C_INF, alpha=0.045, lw=0.8)
 label(0.018, 0.965, "① Language → measurable propositions", C_TXT, 7.8, ha="left")
 label(0.018, 0.490, "② PPG → physiological posteriors", C_PPG, 7.8, ha="left")
@@ -61,7 +61,7 @@ arrow((0.19, 0.75), (0.225, 0.75), C_TXT)
 
 # ---------------- set masks S_a --------------------------------------------------------
 H = NUM_ATTRS["hr"]
-ax = fig.add_axes([0.345, 0.82, 0.13, 0.10])
+ax = fig.add_axes([0.335, 0.82, 0.12, 0.10])
 allow = E["m_hr"].astype(bool)
 ax.axvspan(H.edges[0], H.edges[-1], ymax=1.0, color=C_GRID, lw=0)
 ax.set_ylim(0, 1)
@@ -71,7 +71,7 @@ ax.set_title("HR ∈ S", fontsize=6.5, pad=1.5, color=C_INK)
 for s in ["top", "right", "left"]:
     ax.spines[s].set_visible(False)
 
-ax = fig.add_axes([0.505, 0.68, 0.075, 0.24])
+ax = fig.add_axes([0.495, 0.68, 0.07, 0.24])
 mb = E["m_bp"].reshape(BP.a.n, BP.b.n).astype(float)
 ax.imshow(mb.T, origin="lower", aspect="auto", cmap=matplotlib.colors.ListedColormap(["#eef0f3", C_TXT]),
           extent=[BP.a.edges[0], BP.a.edges[-1], BP.b.edges[0], BP.b.edges[-1]])
@@ -79,17 +79,17 @@ ax.set_xlim(60, 200); ax.set_ylim(20, 130)
 ax.set_xticks([100, 160]); ax.set_yticks([40, 80, 120]); ax.tick_params(labelsize=5.5, length=2)
 _ia, _ib = np.nonzero(mb)
 ax.plot([BP.a.centers[_ia].mean()], [BP.b.centers[_ib].mean()], "o", ms=7, mfc="none", mec=C_TXT, mew=1.2)
-ax.set_title("(SBP,DBP) ∈ S", fontsize=6.5, pad=1.5)
+ax.set_title("(SBP,DBP)∈S", fontsize=6.3, pad=1.5)
 
-ax = fig.add_axes([0.343, 0.635, 0.14, 0.11])
+ax = fig.add_axes([0.332, 0.615, 0.135, 0.10])
 cls = ["SR", "AF", "PVC", "PAC", "VT", "SVT"]
 ax.bar(range(6), [1, 0, 1, 1, 1, 1], color=[C_TXT, C_GRID, C_TXT, C_TXT, C_TXT, C_TXT], width=0.75)
-ax.set_xticks(range(6)); ax.set_xticklabels(cls, fontsize=4.8); ax.set_yticks([]); ax.tick_params(length=0)
-ax.set_title("rhythm ∈ S  (“no AF”)", fontsize=6.5, pad=1.5)
+ax.set_xticks(range(6)); ax.set_xticklabels(cls, fontsize=4.6); ax.set_yticks([]); ax.tick_params(length=0)
+ax.set_title("rhythm ∈ S (“no AF”)", fontsize=6.3, pad=1.5)
 for s in ["top", "right", "left"]:
     ax.spines[s].set_visible(False)
-arrow((0.31, 0.75), (0.338, 0.85), C_TXT, rad=-0.15)
-arrow((0.31, 0.75), (0.338, 0.70), C_TXT, rad=0.15)
+arrow((0.31, 0.75), (0.328, 0.85), C_TXT, rad=-0.15)
+arrow((0.31, 0.75), (0.328, 0.68), C_TXT, rad=0.15)
 
 # ---------------- (2) PPG lane ---------------------------------------------------------
 ax = fig.add_axes([0.02, 0.17, 0.17, 0.22])
@@ -103,36 +103,36 @@ for k, (h, x) in enumerate([(0.26, 0.225), (0.21, 0.247), (0.16, 0.269), (0.11, 
                                 fc=C_PPG, ec="none", alpha=0.35 + 0.15 * k))
 label(0.267, 0.10, "1-D ResNet", C_PPG, 7)
 arrow((0.19, 0.28), (0.222, 0.28), C_PPG)
-arrow((0.31, 0.28), (0.338, 0.35), C_PPG, rad=-0.15)
-arrow((0.31, 0.28), (0.338, 0.20), C_PPG, rad=0.15)
+arrow((0.31, 0.28), (0.328, 0.35), C_PPG, rad=-0.15)
+arrow((0.31, 0.28), (0.328, 0.17), C_PPG, rad=0.15)
 
-ax = fig.add_axes([0.345, 0.31, 0.13, 0.10])
+ax = fig.add_axes([0.335, 0.31, 0.12, 0.10])
 ax.bar(H.centers, E["hr"], width=np.diff(H.edges), color=C_PPG, lw=0)
 ax.set_xlim(30, 200); ax.set_yticks([]); ax.set_xticks([60, 100, 150]); ax.tick_params(labelsize=5.5, length=2)
 ax.set_title("p(HR | x)", fontsize=6.5, pad=1.5)
 for s in ["top", "right", "left"]:
     ax.spines[s].set_visible(False)
-ax = fig.add_axes([0.345, 0.115, 0.13, 0.10])
+ax = fig.add_axes([0.335, 0.115, 0.12, 0.10])
 S = NUM_ATTRS["sdnn"]
 ax.bar(S.centers, E["sdnn"], width=np.diff(S.edges), color=C_PPG, lw=0)
 ax.set_xscale("log"); ax.set_xlim(1.5, 300); ax.set_yticks([]); ax.tick_params(labelsize=5.5, length=2)
 ax.set_title("p(SDNN | x)", fontsize=6.5, pad=1.5)
 for s in ["top", "right", "left"]:
     ax.spines[s].set_visible(False)
-ax = fig.add_axes([0.505, 0.115, 0.075, 0.30])
+ax = fig.add_axes([0.495, 0.115, 0.07, 0.30])
 pb = E["bp"].reshape(BP.a.n, BP.b.n)
 ax.imshow(pb.T, origin="lower", aspect="auto", cmap="Blues",
           extent=[BP.a.edges[0], BP.a.edges[-1], BP.b.edges[0], BP.b.edges[-1]])
 ax.set_xlim(60, 200); ax.set_ylim(20, 130); ax.set_xticks([100, 160]); ax.set_yticks([40, 80, 120])
-ax.tick_params(labelsize=5.5, length=2); ax.set_title("p(SBP,DBP | x)", fontsize=6.5, pad=1.5)
+ax.tick_params(labelsize=5.5, length=2); ax.set_title("p(SBP,DBP|x)", fontsize=6.3, pad=1.5)
 
 # ---------------- loss coupling ---------------------------------------------------------
-bg.add_patch(FancyBboxPatch((0.584, 0.43), 0.086, 0.16, boxstyle="round,pad=0,rounding_size=0.01", fc="white",
+bg.add_patch(FancyBboxPatch((0.590, 0.43), 0.080, 0.16, boxstyle="round,pad=0,rounding_size=0.01", fc="white",
                             ec=C_INK, lw=1.1, zorder=5))
-bg.text(0.627, 0.535, r"$-\log P(S_a|x)$", ha="center", va="center", fontsize=5.6, zorder=6)
-bg.text(0.627, 0.48, "+ CRPS", ha="center", va="center", fontsize=5.6, zorder=6)
-arrow((0.585, 0.70), (0.62, 0.592), C_TXT, rad=-0.2)
-arrow((0.585, 0.32), (0.62, 0.428), C_PPG, rad=0.2)
+bg.text(0.630, 0.535, r"$-\log P(S_a|x)$", ha="center", va="center", fontsize=5.6, zorder=6)
+bg.text(0.630, 0.48, "+ CRPS", ha="center", va="center", fontsize=5.6, zorder=6)
+arrow((0.568, 0.72), (0.630, 0.592), C_TXT, rad=-0.25)
+arrow((0.568, 0.30), (0.630, 0.428), C_PPG, rad=0.25)
 
 # ---------------- (3) inference lane -------------------------------------------------------
 box(0.69, 0.80, 0.29, 0.13, C_INF, alpha=0.10)
@@ -140,7 +140,7 @@ bg.text(0.835, 0.865, "“Stage 2: SBP≥140 or DBP≥90”\n“HR > 90  and  SD
         ha="center", va="center", fontsize=6.8, family="DejaVu Sans Mono")
 label(0.835, 0.775, "class definition / open query", C_INK, 6.3, "normal")
 
-ax = fig.add_axes([0.705, 0.43, 0.115, 0.265])
+ax = fig.add_axes([0.715, 0.43, 0.108, 0.265])
 st = bp_stage_masks()
 region = np.zeros(BP.n)
 for k, nm in enumerate(["normal", "elevated", "hypertension_stage1", "hypertension_stage2", "hypertensive_crisis"]):
@@ -152,8 +152,8 @@ ax.contour(BP.a.centers, BP.b.centers, pb.T, levels=np.quantile(pb[pb > 0], [0.9
            colors=[C_PPG], linewidths=0.8)
 ax.set_xlim(60, 200); ax.set_ylim(20, 130); ax.set_xticks([100, 160]); ax.set_yticks([40, 80, 120])
 ax.tick_params(labelsize=5.5, length=2); ax.set_title("region mass", fontsize=6.5, pad=1.5)
-arrow((0.712, 0.795), (0.712, 0.70), C_INF)
-arrow((0.584, 0.16), (0.70, 0.44), C_PPG, ls="--", rad=-0.3)
+arrow((0.721, 0.795), (0.721, 0.70), C_INF)
+arrow((0.568, 0.17), (0.708, 0.43), C_PPG, ls="--", rad=-0.35)
 
 ax = fig.add_axes([0.885, 0.45, 0.095, 0.245])
 probs = [(region == k).astype(float) @ E["bp"] for k in range(5)]
@@ -163,7 +163,7 @@ ax.set_xlim(0, 1); ax.set_xticks([0, 1]); ax.tick_params(labelsize=5.5, length=2
 ax.invert_yaxis(); ax.set_title("P(answer)", fontsize=6.5, pad=1.5)
 for s in ["top", "right"]:
     ax.spines[s].set_visible(False)
-arrow((0.824, 0.62), (0.852, 0.62), C_INF)
+arrow((0.828, 0.62), (0.854, 0.62), C_INF)
 
 # evidence card
 box(0.69, 0.06, 0.29, 0.31, C_INF, alpha=0.10)
