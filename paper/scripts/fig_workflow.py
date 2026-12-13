@@ -63,7 +63,8 @@ arrow((0.19, 0.75), (0.225, 0.75), C_TXT)
 H = NUM_ATTRS["hr"]
 ax = fig.add_axes([0.345, 0.82, 0.13, 0.10])
 allow = E["m_hr"].astype(bool)
-ax.bar(H.centers, np.ones(H.n), width=np.diff(H.edges), color=C_GRID, lw=0)
+ax.axvspan(H.edges[0], H.edges[-1], ymax=1.0, color=C_GRID, lw=0)
+ax.set_ylim(0, 1)
 ax.bar(H.centers[allow], np.ones(allow.sum()), width=np.diff(H.edges)[allow] * 3, color=C_TXT, lw=0)
 ax.set_xlim(30, 200); ax.set_yticks([]); ax.set_xticks([60, 100, 150]); ax.tick_params(labelsize=5.5, length=2)
 ax.set_title("HR ∈ S", fontsize=6.5, pad=1.5, color=C_INK)
@@ -80,10 +81,10 @@ _ia, _ib = np.nonzero(mb)
 ax.plot([BP.a.centers[_ia].mean()], [BP.b.centers[_ib].mean()], "o", ms=7, mfc="none", mec=C_TXT, mew=1.2)
 ax.set_title("(SBP,DBP) ∈ S", fontsize=6.5, pad=1.5)
 
-ax = fig.add_axes([0.345, 0.635, 0.13, 0.11])
+ax = fig.add_axes([0.343, 0.635, 0.14, 0.11])
 cls = ["SR", "AF", "PVC", "PAC", "VT", "SVT"]
 ax.bar(range(6), [1, 0, 1, 1, 1, 1], color=[C_TXT, C_GRID, C_TXT, C_TXT, C_TXT, C_TXT], width=0.75)
-ax.set_xticks(range(6)); ax.set_xticklabels(cls, fontsize=5.2); ax.set_yticks([]); ax.tick_params(length=0)
+ax.set_xticks(range(6)); ax.set_xticklabels(cls, fontsize=4.8); ax.set_yticks([]); ax.tick_params(length=0)
 ax.set_title("rhythm ∈ S  (“no AF”)", fontsize=6.5, pad=1.5)
 for s in ["top", "right", "left"]:
     ax.spines[s].set_visible(False)
@@ -126,10 +127,12 @@ ax.set_xlim(60, 200); ax.set_ylim(20, 130); ax.set_xticks([100, 160]); ax.set_yt
 ax.tick_params(labelsize=5.5, length=2); ax.set_title("p(SBP,DBP | x)", fontsize=6.5, pad=1.5)
 
 # ---------------- loss coupling ---------------------------------------------------------
-box(0.582, 0.445, 0.082, 0.13, C_INK, alpha=0.07, r=0.01)
-bg.text(0.623, 0.51, r"$-\log P(S_a|x)$" + "\n+ CRPS", ha="center", va="center", fontsize=5.9)
-arrow((0.585, 0.70), (0.62, 0.578), C_TXT, rad=-0.2)
-arrow((0.585, 0.32), (0.62, 0.442), C_PPG, rad=0.2)
+bg.add_patch(FancyBboxPatch((0.584, 0.43), 0.086, 0.16, boxstyle="round,pad=0,rounding_size=0.01", fc="white",
+                            ec=C_INK, lw=1.1, zorder=5))
+bg.text(0.627, 0.535, r"$-\log P(S_a|x)$", ha="center", va="center", fontsize=5.6, zorder=6)
+bg.text(0.627, 0.48, "+ CRPS", ha="center", va="center", fontsize=5.6, zorder=6)
+arrow((0.585, 0.70), (0.62, 0.592), C_TXT, rad=-0.2)
+arrow((0.585, 0.32), (0.62, 0.428), C_PPG, rad=0.2)
 
 # ---------------- (3) inference lane -------------------------------------------------------
 box(0.69, 0.80, 0.29, 0.13, C_INF, alpha=0.10)
@@ -137,7 +140,7 @@ bg.text(0.835, 0.865, "“Stage 2: SBP≥140 or DBP≥90”\n“HR > 90  and  SD
         ha="center", va="center", fontsize=6.8, family="DejaVu Sans Mono")
 label(0.835, 0.775, "class definition / open query", C_INK, 6.3, "normal")
 
-ax = fig.add_axes([0.705, 0.43, 0.115, 0.29])
+ax = fig.add_axes([0.705, 0.43, 0.115, 0.265])
 st = bp_stage_masks()
 region = np.zeros(BP.n)
 for k, nm in enumerate(["normal", "elevated", "hypertension_stage1", "hypertension_stage2", "hypertensive_crisis"]):
@@ -149,10 +152,10 @@ ax.contour(BP.a.centers, BP.b.centers, pb.T, levels=np.quantile(pb[pb > 0], [0.9
            colors=[C_PPG], linewidths=0.8)
 ax.set_xlim(60, 200); ax.set_ylim(20, 130); ax.set_xticks([100, 160]); ax.set_yticks([40, 80, 120])
 ax.tick_params(labelsize=5.5, length=2); ax.set_title("region mass", fontsize=6.5, pad=1.5)
-arrow((0.76, 0.77), (0.76, 0.73), C_INF)
+arrow((0.712, 0.795), (0.712, 0.70), C_INF)
 arrow((0.584, 0.16), (0.70, 0.44), C_PPG, ls="--", rad=-0.3)
 
-ax = fig.add_axes([0.865, 0.45, 0.115, 0.25])
+ax = fig.add_axes([0.885, 0.45, 0.095, 0.245])
 probs = [(region == k).astype(float) @ E["bp"] for k in range(5)]
 ax.barh(range(5), probs, color=cm.colors, edgecolor="#555", lw=0.4)
 ax.set_yticks(range(5)); ax.set_yticklabels(["N", "E", "S1", "S2", "C"], fontsize=5.8)
@@ -160,7 +163,7 @@ ax.set_xlim(0, 1); ax.set_xticks([0, 1]); ax.tick_params(labelsize=5.5, length=2
 ax.invert_yaxis(); ax.set_title("P(answer)", fontsize=6.5, pad=1.5)
 for s in ["top", "right"]:
     ax.spines[s].set_visible(False)
-arrow((0.822, 0.665), (0.875, 0.665), C_INF)
+arrow((0.824, 0.62), (0.852, 0.62), C_INF)
 
 # evidence card
 box(0.69, 0.06, 0.29, 0.31, C_INF, alpha=0.10)
